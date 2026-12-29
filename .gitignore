@@ -1,0 +1,3 @@
+tablet/dist/
+.esphome/
+secrets.yaml

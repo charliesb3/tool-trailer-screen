@@ -1,0 +1,71 @@
+name: Build and publish
+
+# Every push to main rebuilds the tablet app and the bridge firmware and publishes them on GitHub Pages:
+#   app.html                 the tablet checks this for updates (Setup -> Software)
+#   index.html               the file to put on the tablet once (a loader with app.html built in)
+#   firmware/manifest.json   the bridge checks this; firmware/*.ota.bin is what it installs
+#   firmware/*.factory.bin   for the very first USB flash (https://web.esphome.io)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # needed to date the firmware by the last change to esp32/
+
+      - name: Build tablet app
+        run: |
+          python3 tablet/build.py
+          mkdir -p site
+          cp tablet/dist/app.html tablet/dist/index.html site/
+
+      - name: Firmware version (date esp32/ last changed, so unchanged firmware never reinstalls)
+        id: fwv
+        run: echo "v=$(TZ=America/Los_Angeles git log -1 --format=%cd --date=format-local:%Y.%m.%d.%H%M -- esp32/)" >> "$GITHUB_OUTPUT"
+
+      - name: Build bridge firmware
+        id: esp
+        uses: esphome/build-action@v8.1.0
+        with:
+          yaml-file: esp32/trailer-bridge.yaml
+          complete-manifest: true
+          release-summary: Trailer bridge ${{ steps.fwv.outputs.v }}
+          substitutions: |
+            fw_version=${{ steps.fwv.outputs.v }}
+            bms_mac=${{ vars.BMS_MAC || '00:00:00:00:00:00' }}
+
+      - name: Collect firmware
+        run: |
+          mkdir -p site/firmware
+          cp -r "${{ steps.esp.outputs.name }}"/* site/firmware/
+          rm -f site/firmware/*.elf
+          ls -la site site/firmware
+          cat site/firmware/manifest.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

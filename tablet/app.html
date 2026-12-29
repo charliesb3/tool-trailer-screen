@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="app-version" content="dev"><!-- build.py stamps the real version -->
+<title>Tool trailer screen</title>
+<meta name="claude:search" content="A wall-tablet app for a tool trailer with a live power dashboard (battery charge and loads, plus circuit and history tabs), a scan-only tool check in and out screen where scanning checks a tool in or asks the person to say their name to check it out, and a library of all tools with checked-out ones first. Black instrument-panel look with tan text and orange accents. Also called a power monitor, battery dashboard, tool library or equipment sign-out kiosk.">
+<!--FONTS-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<!--/FONTS-->
+<style>
+/* DooM UI branding spec, 2026-12-22 */
+:root{color-scheme:dark;--bg:#000;--ink:#ebe9e0;--line:rgb(235 233 224 / .3);--accent:#ea580c;--button:#c2410c;
+  --sans:"Space Grotesk",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+  --heading:700 20pt/1.1 var(--sans);--sub:500 14pt/1.2 var(--sans);--info:500 9pt/1.4 var(--mono)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--sub);font-variant-numeric:tabular-nums;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2{font:var(--heading);margin:0}
+.info{font:var(--info)}
+button,input,textarea{font:inherit;color:inherit;background:var(--bg)}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;cursor:pointer}
+button.red{background:var(--button);border:0;font:700 11pt/1 var(--sans);color:var(--ink)}
+input,textarea{min-height:44px;padding:10px 12px;border:1px solid var(--ink);border-radius:6px;width:100%;font:500 9pt/1.5 var(--mono)}
+input::placeholder,textarea::placeholder{color:var(--ink);opacity:.7}
+textarea{min-height:88px;max-height:320px;resize:vertical;field-sizing:content}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=checkbox]{accent-color:var(--accent);width:22px;height:22px;min-height:0;margin:0}
+#nojs{border:2px solid var(--accent);margin:12px;padding:14px 16px;border-radius:10px;font:500 11pt/1.45 var(--sans)}
+/* header */
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:2px solid var(--ink);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(16px,2vw) 0}
+.logo{height:36px;display:flex;align-items:center;padding-bottom:8px;box-sizing:content-box}
+.logo:empty{display:none}
+.logo img,.logo svg{height:36px;width:auto;display:block}
+header h1{padding-bottom:8px}
+#status{padding-bottom:8px}
+#status .warn{color:var(--accent)}
+nav{margin-left:auto;display:flex}
+nav button{border:0;border-radius:0;background:none;min-height:48px;padding:0 16px;font:var(--sub);border-bottom:4px solid transparent}
+nav .bolt{width:.9em;height:.9em;margin-right:4px;vertical-align:-.08em;color:var(--accent)}
+nav button[aria-current=true]{font-weight:700;border-bottom-color:var(--accent)}
+@media(max-width:760px){.logo,.logo img,.logo svg{height:24px}}
+main{flex:1;padding:12px max(16px,2vw);display:flex;flex-direction:column;min-height:0}
+section[hidden]{display:none!important}
+.card{border:1px solid var(--line);border-radius:10px;padding:13px;min-height:0}
+/* power: one screen on a tablet */
+#v-power{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}
+.flowcard{flex:1;display:flex;flex-direction:column;min-height:0}
+.flowcard h2{font:700 36pt/1.05 var(--sans)}
+#runtime{font:700 20pt/1.1 var(--sans)}
+#flow{flex:1;width:100%;min-height:0;display:block}
+#flow .ink{stroke:var(--ink);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#flow .thin{stroke:var(--line);fill:none;stroke-width:2}
+#flow .chev path{fill:none;stroke:var(--line);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;transition:stroke .4s}
+#flow .chev path.on{stroke:var(--accent)}
+.flowcard h2.neg{color:var(--accent)}
+#flow .lbl{font:var(--info);fill:var(--ink)}
+#flow .num{font:700 26pt/1 var(--sans);fill:var(--ink)}
+#flow .pm{fill:var(--accent)}
+.nowrow .figs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.nowrow .fig b{font:700 26pt/1 var(--sans);margin-top:2px}
+.fig.warn b,.fig.warn span{color:var(--accent)}
+#v-circuits,#v-history{flex:1;display:flex;flex-direction:column;min-height:0}
+#v-circuits .card,#v-history .card{flex:1;display:flex;flex-direction:column;min-height:0}
+.ranges{display:flex;flex-wrap:wrap;gap:8px}
+.ranges button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-1px;font-weight:700}
+.top{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px}
+.cell{align-self:center;width:min(240px,56%);border:3px solid var(--ink);border-radius:12px;position:relative;padding:7px;margin-top:20px;display:flex;flex-direction:column;justify-content:flex-end}
+.cell::after{content:"";position:absolute;top:-14px;left:32%;width:36%;height:9px;background:var(--ink);border-radius:4px 4px 0 0}
+.cell i{display:block;width:100%;background:var(--accent);border-radius:5px;transition:height .6s}
+.cell.low i{background:repeating-linear-gradient(-45deg,var(--accent) 0 10px,var(--bg) 10px 16px)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:20px}
+.fig{border-top:1px solid var(--line);padding:8px 0}
+.fig b{display:block;font:var(--heading)}
+.circ{flex:1;display:flex;flex-direction:column;min-height:0}
+.row{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 4.6em 3.6em;gap:16px;align-items:center;min-height:44px;border-top:1px solid var(--line);flex:1;max-height:84px}
+.row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .nm small{font:var(--info)}
+.bar{height:14px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .6s}
+.row .w{text-align:right;font-weight:700}
+.row .w small,.row .a{font:var(--info)}
+.row .a{text-align:right}
+#chart{flex:1;width:100%;min-height:160px;display:block;color:var(--ink);margin-top:10px}
+.legend{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
+.legend .sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-left:10px}
+.legend .sw:first-child{margin-left:0}
+.legend .o{background:var(--accent)}.legend .t{background:var(--ink);opacity:.75}.legend .b{background:var(--ink)}
+.chartwrap{flex:1;position:relative;min-height:0;display:flex}
+#tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--ink);border-radius:6px;padding:8px 10px;white-space:nowrap}
+#tip b{display:block;font:500 11pt/1.3 var(--sans);margin-bottom:2px}
+.histfigs{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:8px}
+.histfigs .fig b{font:700 20pt/1.1 var(--sans)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* check in/out and library */
+#v-check,#v-library{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}
+h3.sub{font:500 14pt/1.2 var(--sans);margin:16px 0 8px}
+h3.sub:first-child{margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips small{font:var(--info);margin-left:8px}
+#demoscan{position:fixed;right:16px;bottom:16px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#demoscan[hidden],#demobtns[hidden]{display:none}
+#demotoggle{border-style:dashed;font:var(--info);min-height:40px}
+#demobtns{flex-direction:column;align-items:stretch;background:var(--bg);border:1px dashed var(--ink);border-radius:10px;padding:10px;max-width:300px}
+#demobtns button{text-align:left;font:500 11pt/1.2 var(--sans)}
+#msg[hidden]{display:none}
+#msg{margin-top:12px}
+.act{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:12px}
+#mic{min-height:64px;border-width:2px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}
+#mic svg{width:26px;height:26px;flex:none}
+#mic.on{outline:2px solid var(--accent);outline-offset:-6px}
+#who{min-height:64px}
+#sugg{display:flex;flex-wrap:wrap;gap:8px}
+#sugg:not(:empty){margin-bottom:12px}
+#sugg button.top1{outline:2px solid var(--accent);outline-offset:-1px}
+#sugg small{font:var(--info);margin-left:8px}
+#msg{border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-height:56px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+#msg.ok{border:2px solid var(--ink)}
+#msg.bad{border:2px solid var(--accent)}
+#msg .grow{flex:1}
+#msg input{flex:1;min-width:12em}
+.listcard{flex:1;display:flex;flex-direction:column;min-height:180px}
+.tablewrap{flex:1;overflow:auto;min-height:0;margin-top:12px}
+table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:8px;font:500 11pt/1.3 var(--sans)}
+td{padding:4px 14px;height:38px;border-top:1px solid var(--line)}
+td+td{border-left:1px solid var(--line)}
+tr:first-child td{border-top:0}
+td:first-child{font-weight:700}
+td.due{font:500 11pt/1.3 var(--mono);white-space:nowrap}
+td.due.late{color:var(--accent)}
+.empty{padding:14px;border:1px solid var(--line);border-radius:8px}
+/* setup: one column form */
+#v-setup{width:100%;max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding-bottom:20px}
+#v-setup .card{padding:22px}
+#v-setup .desc{font:500 11pt/1.45 var(--sans);margin:8px 0 0}
+label{display:block;font:500 10pt/1.4 var(--sans);margin:18px 0 6px}
+label.check{display:flex;gap:10px;align-items:center}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#b-msg{margin-top:12px}
+/* phones: one column, page scrolls */
+@media(max-width:600px){
+  .flowcard{flex:none}
+  #flow{height:180px;flex:none}
+  .flowcard h2{font-size:26pt}
+  #runtime{font-size:14pt}
+  .nowrow .figs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .figs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .act{grid-template-columns:minmax(0,1fr)}
+  .row{grid-template-columns:minmax(0,7em) minmax(0,1fr) 4.2em}
+  .row .a{display:none}
+  #chart{height:200px;flex:none}
+  .chartwrap{flex:none}
+  .histfigs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  table,tbody,td{display:block}
+  tr{display:grid;grid-template-columns:minmax(0,1fr);padding:6px 0;border-top:1px solid var(--line)}
+  tr:first-child{border-top:0}
+  td,td+td{border:0;height:auto;padding:2px 12px}
+  td.due{white-space:normal}
+}
+/* portrait tablet: one column, still one screen */
+@media(min-width:601px) and (max-width:1000px) and (orientation:portrait){
+  .nowrow .figs,.histfigs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:601px) and (max-width:900px) and (orientation:landscape){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.histfigs,.nowrow .figs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div id="nojs"><b>This is only a preview, so the buttons won't work here.</b> Download this file, then open it in Chrome, Safari or Edge (double-click it, or drag it onto a browser window).</div>
+<header>
+  <!-- Logo: put the supplied DooM logo here, recoloured tan #ebe9e0, e.g. <img src="doom-logo-tan.svg" alt="DooM">. Never redraw it. -->
+  <div class="logo" id="logo"></div>
+  <h1>Tool Trailer</h1>
+  <div id="status" class="info">Loading…</div>
+  <nav>
+    <button id="t-power" aria-current="true">Power</button>
+    <button id="t-history" aria-label="Power history"><svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>History</button>
+    <button id="t-check">Check in/out</button>
+    <button id="t-library">Library</button>
+    <button id="t-circuits">Circuits</button>
+    <button id="t-setup">Setup</button>
+  </nav>
+</header>
+<main>
+<section id="v-power">
+  <div class="card flowcard">
+    <div class="top"><h2 id="net">--</h2><span id="runtime">&nbsp;</span></div>
+    <!-- Solar in, battery, circuits out. -->
+    <svg id="flow" viewBox="36 16 944 340" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Power flow: solar in, battery, circuits out">
+      <defs>
+        <clipPath id="sunclip"><path d="M0 0H1000V370H0zM46 96h178v116H46z" clip-rule="evenodd"/></clipPath>
+        <pattern id="lowfill" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="10" height="16" fill="var(--accent)"/></pattern>
+      </defs>
+      <g clip-path="url(#sunclip)" id="sun" style="transition:opacity .6s">
+        <circle cx="186" cy="92" r="34" fill="var(--accent)"/>
+        <path class="ink" d="M186 46v-16M140 84h-16M232 84h16M153 55l-11-11M219 55l11-11" style="stroke:var(--accent)"/>
+      </g>
+      <rect class="ink" x="46" y="96" width="178" height="116" rx="4" style="stroke-width:4"/>
+      <path class="ink" d="M90.5 96v116M135 96v116M179.5 96v116M46 134.7h178M46 173.3h178" style="stroke-width:2"/>
+      <path class="ink" d="M135 212v34M100 246h70" style="stroke-width:4"/>
+      <text class="lbl" x="135" y="300" text-anchor="middle">SOLAR</text>
+      <text class="num" x="135" y="344" text-anchor="middle"><tspan class="pm">+</tspan><tspan id="fl-pv">--</tspan></text>
+      <rect class="ink" x="340" y="70" width="330" height="190" rx="18" style="stroke-width:4"/>
+      <rect x="676" y="130" width="14" height="70" rx="4" fill="var(--ink)"/>
+      <rect id="cellfill" x="351" y="81" width="0" height="168" rx="9" fill="var(--accent)" style="transition:width .6s"/>
+      <text class="lbl" x="505" y="300" text-anchor="middle" id="battlbl">BATTERY</text>
+      <text class="num" x="505" y="344" text-anchor="middle" id="soc">--</text>
+      <g transform="translate(790,61)">
+        <rect class="ink" x="0" y="0" width="176" height="208" rx="20"/>
+        <rect class="ink" x="30" y="16" width="116" height="80" rx="30"/>
+        <rect class="ink" x="30" y="112" width="116" height="80" rx="30"/>
+        <path class="ink" d="M68 36v22M108 36v22M68 132v22M108 132v22" style="stroke-width:6"/>
+        <path class="ink" d="M80 82v-8a8 8 0 0 1 16 0v8zM80 178v-8a8 8 0 0 1 16 0v8z" style="stroke-width:2.5"/>
+        <circle cx="88" cy="104" r="4" fill="var(--ink)"/>
+      </g>
+      <text class="lbl" x="878" y="300" text-anchor="middle">CIRCUITS</text>
+      <text class="num" x="878" y="344" text-anchor="middle"><tspan class="pm">−</tspan><tspan id="fl-load">--</tspan></text>
+      <!-- chevrons: the side pushing more lights more of them (see chevrons()) -->
+      <g class="chev" id="fl-in"><path d="M262 145l18 20-18 20"/><path d="M282 145l18 20-18 20"/><path d="M302 145l18 20-18 20"/></g>
+      <g class="chev" id="fl-out"><path d="M712 145l18 20-18 20"/><path d="M732 145l18 20-18 20"/><path d="M752 145l18 20-18 20"/></g>
+    </svg>
+  </div>
+  <div class="card nowrow">
+    <div class="figs">
+      <div class="fig"><b id="f-load">--</b><span class="info">House load (W)</span></div>
+      <div class="fig"><b id="f-pv">--</b><span class="info">Solar (W)</span></div>
+      <div class="fig"><b id="f-volt">--</b><span class="info">Battery volts</span></div>
+      <div class="fig"><b id="f-temp">--</b><span class="info">Battery temp (°C)</span></div>
+      <div class="fig" id="fig-cells"><b id="f-cells">--</b><span class="info" id="f-cells-l">Cell spread (mV)</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-circuits" hidden>
+  <div class="card">
+    <h2 style="margin-bottom:8px">Circuits</h2>
+    <div class="circ" id="circ"></div>
+  </div>
+</section>
+
+<section id="v-history" hidden>
+  <div class="card">
+    <div class="top"><h2>History</h2>
+      <div class="ranges" id="ranges">
+        <button data-r="day" aria-pressed="true">Last 24 hours</button><button data-r="week" aria-pressed="false">Last week</button><button data-r="month" aria-pressed="false">Last month</button><button data-r="quarter" aria-pressed="false">Last 3 months</button>
+      </div>
+    </div>
+    <div class="legend info" id="histleg"></div>
+    <div class="chartwrap"><svg id="chart" role="img" aria-label="Battery percent, solar made and power used over time"></svg><div id="tip" class="info" hidden></div></div>
+    <div class="figs histfigs" id="histsum"></div>
+  </div>
+</section>
+
+<section id="v-check" hidden>
+  <div class="card">
+    <div class="top"><h2>Check in or out</h2><span class="info">Scan a tool. If it's out, it checks in. If not, say your name to check it out.</span></div>
+    <div class="act">
+      <button id="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="miclabel">Say your name</span></button>
+      <input id="who" autocomplete="off" placeholder="Or type your name or Discord handle" aria-label="Your name or Discord handle">
+    </div>
+    <div id="sugg"></div>
+    <div id="msg" hidden></div>
+  </div>
+  <div class="card listcard">
+    <h2>Recent</h2>
+    <div class="tablewrap" id="recent"></div>
+  </div>
+</section>
+
+<!-- demo only: stands in for the USB scanner; not part of the real screen -->
+<div id="demoscan" hidden>
+  <div id="demobtns" class="chips" hidden></div>
+  <button id="demotoggle">Demo: scan a tool</button>
+</div>
+
+<section id="v-library" hidden>
+  <div class="card listcard">
+    <div class="top"><h2 id="libh">Library</h2><input id="lib-q" autocomplete="off" placeholder="Find a tool or person" aria-label="Find a tool or person" style="max-width:320px"></div>
+    <div class="tablewrap" style="margin-top:0">
+      <h3 id="outh" class="sub">Checked out</h3>
+      <div id="outwrap"></div>
+      <h3 id="inh" class="sub">In the trailer</h3>
+      <div id="inwrap"></div>
+    </div>
+    <div class="tablewrap" id="allwrap" hidden style="margin-top:0"></div>
+    <div class="btns" style="margin-top:12px"><button id="b-all">Show full checkout history</button><span class="info" id="allnote" style="align-self:center"></span></div>
+  </div>
+</section>
+
+<section id="v-setup" hidden>
+  <div class="card">
+    <h2>Power sources</h2>
+    <p class="desc">Where the screen reads the inverter, battery and circuits.</p>
+    <label class="check" for="c-demo"><input type="checkbox" id="c-demo"> Demo mode (made-up readings)</label>
+    <label for="c-esp">ESP32 address (use its IP; Android often can't find .local names)</label>
+    <input id="c-esp" placeholder="http://192.168.1.50">
+    <label for="c-paths">ESP32 sensor paths, one per line: key = path</label>
+    <textarea id="c-paths"></textarea>
+    <label for="c-shelly">Shelly Pro 4PM addresses, one per line, box 1 first</label>
+    <textarea id="c-shelly"></textarea>
+    <label for="c-kwh">Battery size (kWh)</label>
+    <input id="c-kwh" type="number" step="0.1">
+    <label for="c-spread">Warn when cell spread stays at or above (mV) for 15 minutes</label>
+    <input id="c-spread" type="number" step="5">
+  </div>
+  <div class="card">
+    <h2>Circuits</h2>
+    <p class="desc">Name each Shelly channel the way people know it.</p>
+    <div id="c-circ"></div>
+    <label for="c-max">Full bar at (W)</label>
+    <input id="c-max" type="number">
+  </div>
+  <div class="card">
+    <h2>Tools and people</h2>
+    <p class="desc">New tools can also be added by scanning their label on the Tools screen.</p>
+    <label for="c-due">Tools due back by</label>
+    <input id="c-due" type="time">
+    <label for="c-roster">People: display name, Discord handle, Discord user ID</label>
+    <textarea id="c-roster"></textarea>
+    <label for="c-tools">Tools: barcode, name</label>
+    <textarea id="c-tools"></textarea>
+    <label for="c-hook">Alert URL for overdue tools and battery warnings (optional)</label>
+    <input id="c-hook" placeholder="Left empty until the Discord side is ready">
+    <label>A Discord channel webhook posts a message (overdue tools ping the person). Any other URL gets JSON for the community bot.</label>
+  </div>
+  <div class="card">
+    <h2>Software</h2>
+    <p class="desc">This version: <span id="upd-ver"></span>. When the tablet has internet it checks the update address every 4 hours, downloads a newer version, and switches to it the next time the screen is idle on Power. <b>Update now</b> does it straight away, and also tells the bridge to install its newest firmware. Without internet everything keeps running as it is.</p>
+    <label for="c-upd">Update address (the published app.html)</label>
+    <input id="c-upd" placeholder="Left empty: no automatic updates">
+    <div class="btns"><button class="red" id="b-upd">Update now</button><button id="b-builtin">Go back to the version this file shipped with</button></div>
+    <div id="upd-msg" class="info" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="desc">Everything is stored on this tablet. Save a backup now and then.</p>
+    <div class="btns"><button class="red" id="b-copy">Copy backup</button><button class="red" id="b-dl">Download backup</button><button class="red" id="b-csv">Copy history (CSV)</button></div>
+    <label for="b-in">Restore: paste a backup, then press Restore</label>
+    <textarea id="b-in"></textarea>
+    <div class="btns"><button class="red" id="b-restore">Restore</button></div>
+    <div id="b-msg" class="info"></div>
+  </div>
+</section>
+</main>
+
+<script>
+document.getElementById('nojs')?.remove();
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load = (k, d) => { try { const v = localStorage.getItem('tt.' + k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem('tt.' + k, JSON.stringify(v)); } catch {} };
+
+// ---------- config and records (same storage keys as earlier versions) ----------
+const defaults = {
+  demo: true, esp: 'http://192.168.1.50', kwh: 15, maxW: 1800, due: '21:00', hook: '', spreadWarn: 100, updateUrl: 'https://charliesb3.github.io/tool-trailer-screen/app.html',
+  // names match files/code/esp32/trailer-bridge.yaml
+  paths: {soc:'/sensor/Battery SOC', volts:'/sensor/Battery Voltage', charge:'/sensor/Battery Charge',
+          discharge:'/sensor/Battery Discharge', load:'/sensor/Load Power', pv:'/sensor/PV Power',
+          temp:'/sensor/Battery Temperature', cellmin:'/sensor/Cell Min', cellmax:'/sensor/Cell Max'},
+  shellys: ['192.168.1.51', '192.168.1.52'],
+  circuits: ['Saw bench', 'Compressor', 'Charging wall', 'Lights', 'Fridge', 'Welder outlet', 'Fans', 'Spare']
+};
+// Sample people and tools so the demo works; replace in Setup.
+const sampleRoster = [['Sam Rivera','samr','100000000000000001'],['Jo Park','jopark','100000000000000002'],['Alex Moreno','alexm','100000000000000003'],['Priya Shah','priya.builds','100000000000000004'],['Dee Walker','deew','100000000000000005']];
+const sampleTools = [['T001','DeWalt impact driver #1'],['T002','DeWalt impact driver #2'],['T003','Circular saw'],['T004','Angle grinder'],['T005','Laser level'],['T006','Hammer drill'],['T007','Shop vac']];
+
+const cfg = Object.assign({}, defaults, load('cfg', {}));
+cfg.paths = Object.assign({}, defaults.paths, cfg.paths);
+delete cfg.paths.grid;   // no shore power or generator on this trailer
+let roster = load('roster', sampleRoster.map(([name, handle, id]) => ({name, handle, id})));
+let tools = load('tools', sampleTools.map(([code, name]) => ({code, name})));
+let loans = load('loans', null);      // code -> {handle, at, told, sample}
+let log = load('log', null);          // every check in and out, newest first: {t, kind, code, name, handle, sample}
+if (!loans) {   // first run: sample loans so the demo shows a list; removed when demo mode is turned off
+  const m = 60e3, t = Date.now(), y = new Date(); y.setDate(y.getDate() - 1); y.setHours(9, 10, 0, 0);
+  loans = {T003: {handle: 'samr', at: t - 95 * m, sample: 1}, T005: {handle: 'priya.builds', at: t - 40 * m, sample: 1}, T004: {handle: 'jopark', at: y.getTime(), sample: 1}};
+  log = Object.entries(loans).map(([code, l]) => ({t: l.at, kind: 'out', code, handle: l.handle, sample: 1})).sort((a, b) => b.t - a.t);
+}
+log = log || [];
+let hist = load('hist', []);          // {t, soc, load} per minute, 24 h
+let hist2 = load('hist2', []);        // {t, soc, load, pv, n} 15-minute averages, 92 days
+const saveAll = () => { save('cfg', cfg); save('roster', roster); save('tools', tools); save('loans', loans); save('log', log); save('hist', hist); };
+
+// ---------- tabs ----------
+const tabs = ['power', 'history', 'check', 'library', 'circuits', 'setup'];
+const show = name => {
+  if (name === 'tools') name = 'check';
+  if (!tabs.includes(name)) name = 'power';
+  for (const t of tabs) { $('v-' + t).hidden = t !== name; $('t-' + t).setAttribute('aria-current', t === name); }
+  if (name === 'history') drawChart();
+  if (name === 'setup') fillSetup();
+  $('demoscan').hidden = !cfg.demo || name !== 'check';
+};
+for (const t of tabs) $('t-' + t).addEventListener('click', () => { history.replaceState(null, '', '#' + t); show(t); });
+// back to Power after 3 minutes without a touch, key or scan (not from Setup)
+let idleTimer;
+const poke = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => {
+  if ($('v-setup').hidden && $('v-power').hidden) { history.replaceState(null, '', '#power'); show('power'); }
+  if (updateReady && !$('v-power').hidden && !pending.length) location.reload();   // switch to the downloaded version while nobody is using the screen
+}, 180e3); };
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, poke, true);
+poke();
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+// ---------- live readings ----------
+const now = {soc: null, volts: null, charge: null, discharge: null, load: null, pv: null, temp: null, cellmin: null, cellmax: null};
+const circ = Array.from({length: 8}, () => ({w: null, a: null, on: null}));
+let espOk = false;
+const shellyOk = [];
+
+async function pollEsp() {
+  if (cfg.demo) return;
+  let any = false;
+  await Promise.all(Object.entries(cfg.paths).map(async ([k, p]) => {
+    if (!p) return;
+    try {
+      const r = await fetch(cfg.esp.replace(/\/$/, '') + p, {cache: 'no-store'});
+      const j = await r.json();
+      const v = typeof j.value === 'number' ? j.value : parseFloat(j.state);
+      if (!isNaN(v)) { now[k] = v; any = true; }
+    } catch {}
+  }));
+  espOk = any;
+}
+
+const sockets = [];
+function openShellys() {
+  sockets.forEach(s => { try { s.close(); } catch {} });
+  sockets.length = 0;
+  if (cfg.demo) return;
+  cfg.shellys.slice(0, 2).forEach((host, box) => {
+    if (!host) return;
+    let ws;
+    const connect = () => {
+      try { ws = new WebSocket('ws://' + host.replace(/^https?:\/\//, '').replace(/\/$/, '') + '/rpc'); } catch { return; }
+      sockets[box] = ws;
+      ws.onopen = () => { shellyOk[box] = true; ask(); };
+      ws.onclose = () => { shellyOk[box] = false; if (!cfg.demo && sockets[box] === ws) setTimeout(connect, 5000); };
+      ws.onmessage = e => {
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        const st = m.result || (m.method === 'NotifyStatus' && m.params);
+        if (!st) return;
+        for (let ch = 0; ch < 4; ch++) {
+          const s = st['switch:' + ch]; if (!s) continue;
+          const c = circ[box * 4 + ch];
+          if ('apower' in s) c.w = s.apower;
+          if ('current' in s) c.a = s.current;
+          if ('output' in s) c.on = s.output;
+        }
+      };
+    };
+    const ask = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({id: Date.now(), src: 'trailer-tablet', method: 'Shelly.GetStatus'})); };
+    connect();
+    setInterval(ask, 3000);
+  });
+}
+
+// demo readings: a believable day, not real data
+function demoTick() {
+  const h = new Date().getHours() + new Date().getMinutes() / 60;
+  const sun = Math.max(0, Math.sin((h - 6) / 12 * Math.PI));
+  const base = [350, 0, 180, 60, 90, 0, 120, 0];
+  circ.forEach((c, i) => {
+    const busy = h > 7 && h < 18 && Math.random() < 0.35;
+    c.on = i !== 7;
+    c.w = c.on ? Math.round(base[i] * (0.6 + Math.random() * 0.8) + (busy && (i === 0 || i === 1 || i === 5) ? 900 + Math.random() * 600 : 0)) : 0;
+    c.a = +(c.w / 120).toFixed(1);
+  });
+  now.load = circ.reduce((s, c) => s + (c.w || 0), 0);
+  const pv = Math.round(sun * 4200);
+  const net = pv - now.load;
+  now.charge = Math.max(0, net); now.discharge = Math.max(0, -net); now.pv = pv;
+  now.soc = Math.round(Math.max(18, Math.min(100, 55 + 35 * Math.sin((h - 10) / 24 * 2 * Math.PI))));
+  now.volts = +(50.4 + now.soc * 0.04).toFixed(1); now.temp = 21;
+  now.cellmin = 3.281; now.cellmax = 3.281 + 0.004 + Math.random() * 0.006;
+}
+function demoHistory(days, step) {
+  const out = [], t0 = Date.now() - days * 86400e3, n = days * 86400e3 / step;
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i * step, d = new Date(t), h = d.getHours() + d.getMinutes() / 60, day = Math.floor(i * step / 86400e3);
+    const cloudy = Math.sin(day * 1.7) * 0.5 + Math.sin(day * 0.31) * 0.5;   // some days fill up, some don't
+    const work = d.getDay() !== 0 && h > 7 && h < 18;
+    const sun = Math.max(0, Math.sin((h - 6) / 12 * Math.PI));
+    out.push({t, soc: Math.round(Math.max(15, Math.min(100, 55 + 10 * cloudy + 33 * Math.sin((h - 10) / 24 * 2 * Math.PI)))),
+      load: Math.round(450 + (work ? 900 + 500 * Math.sin(i / 3) + 300 * Math.random() : 120 * Math.random())),
+      pv: Math.round(sun * 4200 * (0.7 + 0.3 * cloudy) * (0.9 + 0.1 * Math.random()))});
+  }
+  return out;
+}
+
+// ---------- power view ----------
+const fmt = v => v == null || isNaN(v) ? '--' : Math.round(v).toLocaleString();
+// How many chevrons to light on each side, by how the two compare (not by raw watts):
+// within 15% of each other: 1 and 1. Otherwise the smaller side gets 1 and the bigger side 2,
+// or 3 once it's 5 times the other. A side under 20 W gets none.
+function chevrons(inW, outW) {
+  const a = inW >= 20 ? inW : 0, b = outW >= 20 ? outW : 0;
+  if (!a && !b) return [0, 0];
+  if (!a || !b) return [a ? 3 : 0, b ? 3 : 0];
+  const r = Math.max(a, b) / Math.min(a, b), big = r < 1.15 ? 1 : r < 5 ? 2 : 3;
+  return a >= b ? [big, 1] : [1, big];
+}
+const spreadMv = () => now.cellmin == null || now.cellmax == null ? null : Math.round((now.cellmax - now.cellmin) * 1000);
+function renderPower() {
+  const soc = now.soc;
+  const flow = now.charge == null && now.discharge == null ? null : (now.charge || 0) - (now.discharge || 0);   // into the battery
+  $('net').textContent = flow == null ? '-- W' : (flow > 0 ? '+' : flow < 0 ? '−' : '') + fmt(Math.abs(flow)) + ' W';
+  $('net').classList.toggle('neg', flow < 0);   // draining: the whole number in orange
+  let run = '\u00a0';
+  if (soc != null && flow != null) {
+    const h = flow < 0 ? soc / 100 * cfg.kwh * 1000 / -flow : flow > 0 ? (100 - soc) / 100 * cfg.kwh * 1000 / flow : null;
+    const hs = h == null ? '' : h >= 10 ? Math.round(h) : h.toFixed(1);
+    run = soc >= 99.5 && flow >= 0 ? 'Full' : flow < 0 ? `Empty in about ${hs} h` : flow > 0 ? `Full in about ${hs} h` : 'Holding steady';
+  }
+  $('runtime').textContent = run;
+  $('soc').textContent = soc == null ? '--' : Math.round(soc) + '%';
+  $('cellfill').setAttribute('width', 308 * Math.max(0, Math.min(100, soc ?? 0)) / 100);
+  $('cellfill').setAttribute('fill', soc != null && soc < 25 ? 'url(#lowfill)' : 'var(--accent)');
+  $('battlbl').textContent = soc != null && soc < 25 ? 'BATTERY LOW' : 'BATTERY';
+  $('fl-pv').textContent = fmt(now.pv) + ' W'; $('fl-load').textContent = fmt(now.load) + ' W';
+  $('sun').style.opacity = now.pv >= 20 ? 1 : .25;
+  $('flow').classList.toggle('neg', flow < 0);
+  const [ci, co] = chevrons(now.pv || 0, now.load || 0);
+  [...$('fl-in').children].forEach((c, i) => c.classList.toggle('on', i < ci));
+  [...$('fl-out').children].forEach((c, i) => c.classList.toggle('on', i < co));
+  $('f-load').textContent = fmt(now.load);
+  $('f-pv').textContent = fmt(now.pv);
+  $('f-volt').textContent = now.volts == null ? '--' : now.volts.toFixed(1);
+  $('f-temp').textContent = fmt(now.temp);
+  const sp = spreadMv();
+  $('f-cells').textContent = sp == null ? '--' : sp;
+  $('fig-cells').classList.toggle('warn', spreadAlarm);
+  $('f-cells-l').textContent = spreadAlarm ? `Cell spread (mV). Check the battery` : 'Cell spread (mV)';
+  $('circ').innerHTML = circ.map((c, i) => {
+    const pct = c.w == null ? 0 : Math.min(100, c.w / cfg.maxW * 100);
+    return `<div class="row"><div class="nm">${esc(cfg.circuits[i] || 'Circuit ' + (i + 1))}${c.on === false ? ' <small>off</small>' : ''}</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="w">${fmt(c.w)} <small>W</small></div><div class="a">${c.a == null ? '' : esc(c.a.toFixed(1)) + ' A'}</div></div>`;
+  }).join('');
+  const parts = [];
+  if (cfg.demo) parts.push('Demo data');
+  else {
+    parts.push(espOk ? 'Inverter online' : '<span class="warn">Inverter offline</span>');
+    cfg.shellys.slice(0, 2).forEach((_, i) => parts.push(shellyOk[i] ? `Shelly ${i + 1} online` : `<span class="warn">Shelly ${i + 1} offline</span>`));
+  }
+  if (spreadAlarm) parts.push(`<span class="warn">Check battery: cells ${spreadMv()} mV apart</span>`);
+  if (updateReady) parts.push('Update ready');
+  parts.push(new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}));
+  $('status').innerHTML = parts.join(' · ');
+}
+
+function record() {
+  if (now.soc == null && now.load == null) return;
+  const t = Date.now();
+  if (hist.length && t - hist[hist.length - 1].t < 55e3) return;
+  hist.push({t, soc: now.soc, load: now.load, pv: now.pv});
+  hist = hist.filter(p => p.t > t - 24 * 3600e3);
+  const b = Math.floor(t / 900e3) * 900e3, last = hist2[hist2.length - 1];
+  if (last && last.t === b) {
+    const n = last.n + 1;
+    if (now.soc != null) last.soc = last.soc == null ? now.soc : (last.soc * last.n + now.soc) / n;
+    if (now.load != null) last.load = last.load == null ? now.load : (last.load * last.n + now.load) / n;
+    if (now.pv != null) last.pv = last.pv == null ? now.pv : (last.pv * last.n + now.pv) / n;
+    last.n = n;
+  } else hist2.push({t: b, soc: now.soc, load: now.load, pv: now.pv, n: 1});
+  hist2 = hist2.filter(p => p.t > t - 92 * 86400e3);
+  if (!cfg.demo) { save('hist', hist); save('hist2', hist2); }
+}
+
+// ---------- history ----------
+// Two panels on one time axis: battery % on top, solar made vs power used (kW) below.
+// 24 h and week draw lines; month draws one pair of bars a day, 3 months one pair a week (in kWh).
+const RANGES = {day: 86400e3, week: 7 * 86400e3, month: 30 * 86400e3, quarter: 91 * 86400e3};
+let range = 'day', chartBuckets = [];
+$('ranges').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  range = b.dataset.r;
+  for (const x of $('ranges').children) x.setAttribute('aria-pressed', x === b);
+  drawChart();
+});
+// average into at most ~maxPts points so a long line stays readable
+function thin(data, t0, t1, maxPts) {
+  const step = (t1 - t0) / maxPts, out = [];
+  let cur = null;
+  const add = (c, k, v) => { if (v != null) { c[k] += v; c['n' + k]++; } };
+  for (const p of data) {
+    if (p.t < t0) continue;
+    const k = Math.floor((p.t - t0) / step);
+    if (!cur || cur.k !== k) { if (cur) out.push(cur); cur = {k, t: t0 + (k + 0.5) * step, soc: 0, load: 0, pv: 0, nsoc: 0, nload: 0, npv: 0}; }
+    add(cur, 'soc', p.soc); add(cur, 'load', p.load); add(cur, 'pv', p.pv);
+  }
+  if (cur) out.push(cur);
+  return out.map(c => ({t: c.t, soc: c.nsoc ? c.soc / c.nsoc : null, load: c.nload ? c.load / c.nload : null, pv: c.npv ? c.pv / c.npv : null}));
+}
+// day or week buckets ending today (local time), each with kWh made and used and the battery's low and high
+function buckets(data, stepMs, days, per) {
+  const end = new Date(); end.setHours(24, 0, 0, 0);
+  const out = [];
+  for (let i = days / per - 1; i >= 0; i--) out.push({t0: end.getTime() - (i + 1) * per * 86400e3, t1: end.getTime() - i * per * 86400e3, made: 0, used: 0, lo: null, hi: null, n: 0});
+  for (const p of data) {
+    const b = out.find(b => p.t >= b.t0 && p.t < b.t1); if (!b) continue;
+    b.n++;
+    if (p.pv != null) b.made += p.pv * stepMs / 3.6e9;
+    if (p.load != null) b.used += p.load * stepMs / 3.6e9;
+    if (p.soc != null) { b.lo = b.lo == null ? p.soc : Math.min(b.lo, p.soc); b.hi = b.hi == null ? p.soc : Math.max(b.hi, p.soc); }
+  }
+  return out;
+}
+function drawChart() {
+  const svg = $('chart');
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const span = RANGES[range], t1 = Date.now(), t0 = t1 - span;
+  const day = range === 'day';
+  const src = (day ? (cfg.demo ? demoDay : hist) : (cfg.demo ? demoLong : hist2)).filter(p => p.t >= t0);
+  const stepMs = day ? (cfg.demo ? 300e3 : 60e3) : 900e3;   // how much time each stored reading stands for
+  const bars = range === 'month' || range === 'quarter';
+  const lab = 'font-family="IBM Plex Mono,ui-monospace,monospace" font-size="12" fill="currentColor"';
+  const padL = 8, padR = 8, axis = 20;
+  const topH = Math.max(60, Math.round((H - axis) * 0.36)), gap = 26;
+  const b0 = 18, b1 = b0 + topH, p0 = b1 + gap + 16, p1 = H - axis;   // battery panel b0..b1, power panel p0..p1
+  let body = '', xs = [];
+  const grid = (y, o) => `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" stroke="currentColor" opacity="${o}"/>`;
+  const ysoc = v => b1 - v / 100 * (b1 - b0);
+  if (!bars) {
+    const data = thin(src, t0, t1, day ? Math.min(600, Math.max(60, Math.round(W / 2))) : 168);
+    const x = t => padL + (t - t0) / span * (W - padL - padR);
+    const maxW = Math.max(1000, ...data.map(p => Math.max(p.load || 0, p.pv || 0)));
+    const yw = v => p1 - v / maxW * (p1 - p0);
+    const line = (f, key) => data.filter(p => p[key] != null).map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + f(p[key]).toFixed(1)).join('');
+    body = `${grid(ysoc(0), .3)}${grid(ysoc(50), .15)}${grid(ysoc(100), .15)}${grid(yw(0), .3)}${grid(yw(maxW), .15)}
+      <text x="${padL}" y="${b0 - 5}" ${lab}>BATTERY % (top line 100%)</text>
+      <text x="${padL}" y="${p0 - 5}" ${lab}>POWER (top line ${esc((maxW / 1000).toFixed(1))} kW)</text>
+      <path d="${line(ysoc, 'soc')}" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="${line(yw, 'load')}" fill="none" stroke="currentColor" stroke-width="2" opacity=".75"/>
+      <path d="${line(yw, 'pv')}" fill="none" stroke="#ea580c" stroke-width="2"/>`;
+    chartBuckets = data.map(p => ({x: x(p.t), label: new Date(p.t).toLocaleString([], day ? {hour: 'numeric', minute: '2-digit'} : {weekday: 'short', hour: 'numeric'}), lines: [`Solar ${fmt(p.pv)} W`, `Used ${fmt(p.load)} W`, `Battery ${p.soc == null ? '--' : Math.round(p.soc) + '%'}`]}));
+    const nT = day ? 4 : 7;
+    for (let i = 0; i <= nT; i++) {
+      const t = t0 + span * i / nT, d = new Date(t);
+      if (W < 500 && i % 2) continue;
+      xs.push(`<text x="${x(t)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : i === nT ? 'end' : 'middle'}" ${lab}>${esc(day ? d.toLocaleTimeString([], {hour: 'numeric'}) : d.toLocaleDateString([], {weekday: 'short'}))}</text>`);
+    }
+  } else {
+    const per = range === 'month' ? 1 : 7, days = range === 'month' ? 30 : 91;
+    const bk = buckets(src, stepMs, days, per);
+    const slot = (W - padL - padR) / bk.length;
+    const bw = Math.max(2, Math.min(28, (slot - 6) / 2));   // two bars a slot, 2 px apart
+    const maxK = Math.max(1, ...bk.map(b => Math.max(b.made, b.used)));
+    const yk = v => p1 - v / maxK * (p1 - p0);
+    const r = Math.min(4, bw / 2);
+    const bar = (x, v, fill) => v > 0 ? `<path d="M${x} ${p1}V${yk(v) + r}a${r} ${r} 0 0 1 ${r} ${-r}h${bw - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}V${p1}z" fill="${fill}"/>` : '';
+    body = `${grid(ysoc(0), .3)}${grid(ysoc(50), .15)}${grid(ysoc(100), .15)}${grid(yk(0), .3)}${grid(yk(maxK), .15)}
+      <text x="${padL}" y="${b0 - 5}" ${lab}>BATTERY LOW TO HIGH, % (top line 100%)</text>
+      <text x="${padL}" y="${p0 - 5}" ${lab}>ENERGY PER ${per === 1 ? 'DAY' : 'WEEK'}, kWh (top line ${esc(maxK.toFixed(0))})</text>`;
+    chartBuckets = [];
+    bk.forEach((b, i) => {
+      const cx = padL + slot * (i + 0.5), xa = cx - bw - 1, xb = cx + 1;
+      if (b.n) {
+        body += bar(xa, b.made, '#ea580c') + bar(xb, b.used, 'rgb(235 233 224 / .75)');
+        if (b.lo != null) body += `<line x1="${cx}" x2="${cx}" y1="${ysoc(b.lo)}" y2="${ysoc(b.hi)}" stroke="currentColor" stroke-width="${Math.max(3, Math.min(10, bw))}" stroke-linecap="round"/>`;
+      }
+      const d0 = new Date(b.t0), d1 = new Date(b.t1 - 1);
+      const label = per === 1 ? d0.toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'}) : `${d0.toLocaleDateString([], {month: 'short', day: 'numeric'})} to ${d1.toLocaleDateString([], {month: 'short', day: 'numeric'})}`;
+      chartBuckets.push({x: cx, label, lines: b.n ? [`Solar made ${b.made.toFixed(1)} kWh`, `Used ${b.used.toFixed(1)} kWh`, `Battery ${Math.round(b.lo)} to ${Math.round(b.hi)}%`] : ['No readings']});
+      const every = per === 1 ? (W < 700 ? 10 : 5) : (W < 700 ? 4 : 2);
+      if ((bk.length - 1 - i) % every === 0) xs.push(`<text x="${cx}" y="${H - 4}" text-anchor="middle" ${lab}>${esc(d0.toLocaleDateString([], {month: 'short', day: 'numeric'}))}</text>`);
+    });
+  }
+  svg.innerHTML = body + xs.join('') + `<line id="cross" y1="${b0}" y2="${p1}" stroke="currentColor" opacity="0" stroke-width="1"/>` +
+    (src.length ? '' : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" ${lab}>Fills in as readings arrive</text>`);
+  // stats for the range
+  let made = 0, used = 0, peak = null, lo = null, hi = null;
+  for (const p of src) {
+    if (p.pv != null) { made += p.pv * stepMs / 3.6e9; peak = Math.max(peak ?? 0, p.pv); }
+    if (p.load != null) used += p.load * stepMs / 3.6e9;
+    if (p.soc != null) { lo = Math.min(lo ?? 100, p.soc); hi = Math.max(hi ?? 0, p.soc); }
+  }
+  const net = made - used, k = v => v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1);
+  // longer ranges: averages per day, over the full days with readings (today is left out until it's over)
+  const daysIn = {week: 7, month: 30, quarter: 91}[range];
+  const full = daysIn ? buckets(src, stepMs, daysIn, 1).slice(0, -1).filter(b => b.n && b.lo != null) : [];
+  const avg = f => full.reduce((a, b) => a + f(b), 0) / full.length;
+  const tiles = !src.length ? [] : daysIn ? (full.length ? [
+    [avg(b => b.made).toFixed(1) + ' kWh', 'Average solar made a day'], [avg(b => b.used).toFixed(1) + ' kWh', 'Average used a day'],
+    [Math.round(avg(b => b.hi)) + '%', 'Average daily battery high'], [Math.round(avg(b => b.lo)) + '%', 'Average daily battery low']] : [['--', 'Averages show after the first full day']]) : [
+    [k(made) + ' kWh', 'Solar made'], [k(used) + ' kWh', 'Used'],
+    [(net >= 0 ? '+' : '−') + k(Math.abs(net)) + ' kWh', 'Net (made minus used)'],
+    [fmt(peak) + ' W', day ? 'Peak solar' : 'Peak solar (15-min average)'],
+    [lo == null ? '--' : `${Math.round(lo)} to ${Math.round(hi)}%`, 'Battery low to high']];
+  $('histsum').style.gridTemplateColumns = tiles.length > 1 && innerWidth > 600 && !(innerWidth <= 1000 && innerHeight > innerWidth) ? `repeat(${tiles.length},minmax(0,1fr))` : '';
+  $('histsum').innerHTML = tiles.length ? tiles.map(([v, l]) => `<div class="fig"><b>${esc(v)}</b><span class="info">${esc(l)}</span></div>`).join('')
+    : `<div class="info">${day ? '' : 'Longer history fills in as the screen keeps running.'}</div>`;
+  $('histleg').innerHTML = bars ? '<span class="sw o"></span>Solar made <span class="sw t"></span>Used <span class="sw b"></span>Battery low to high' : '<span class="sw o"></span>Solar <span class="sw t"></span>Used <span class="sw b"></span>Battery %';
+}
+const chartWatch = new ResizeObserver(drawChart);
+chartWatch.observe($('chart'));
+// hover / touch: a crosshair and the values at that point
+$('chart').addEventListener('pointermove', e => {
+  if (!chartBuckets.length) return;
+  const r = $('chart').getBoundingClientRect(), x = e.clientX - r.left;
+  let best = chartBuckets[0];
+  for (const b of chartBuckets) if (Math.abs(b.x - x) < Math.abs(best.x - x)) best = b;
+  const c = $('cross'); if (c) { c.setAttribute('x1', best.x); c.setAttribute('x2', best.x); c.setAttribute('opacity', .5); }
+  const tip = $('tip'); tip.hidden = false;
+  tip.innerHTML = `<b>${esc(best.label)}</b>${best.lines.map(l => `<div>${esc(l)}</div>`).join('')}`;
+  const left = Math.min(r.width - tip.offsetWidth - 4, Math.max(4, best.x + 12));
+  tip.style.left = left + 'px'; tip.style.top = '24px';
+});
+$('chart').addEventListener('pointerleave', () => { $('tip').hidden = true; const c = $('cross'); if (c) c.setAttribute('opacity', 0); });
+
+// ---------- matching names ----------
+const norm = s => String(s || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const lev = (a, b) => {
+  const d = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const tmp = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = tmp; }
+  }
+  return d[b.length];
+};
+const sim = (a, b) => { if (!a || !b) return 0; if (b.startsWith(a) && a.length >= 2) return 0.9 + a.length / b.length * 0.1; return 1 - lev(a, b) / Math.max(a.length, b.length); };
+// spoken or typed text against a display name and Discord handle ("priya builds" matches priya.builds)
+const personScore = (q, p) => {
+  q = norm(q).replace(/^(it s|its|i m|im|this is|my name is|i am)\s+/, ''); if (!q) return 0;
+  const n = norm(p.name), h = norm(p.handle);
+  const cands = [n, h, h.replace(/ /g, ''), ...n.split(' ')];
+  return Math.max(...cands.map(c => Math.max(sim(q, c), sim(q.replace(/ /g, ''), c.replace(/ /g, '')))));
+};
+const rankPeople = (texts, min) => {
+  const best = new Map();
+  for (const t of texts) for (const p of roster) { const s = personScore(t, p); if (s > (best.get(p) || 0)) best.set(p, s); }
+  return [...best].map(([p, s]) => ({p, s})).filter(r => r.s >= min).sort((a, b) => b.s - a.s);
+};
+
+// ---------- check in / out (scanning only) ----------
+// Scan a tool that's out: it checks in. Scan a tool that's in: it waits for a name (said or typed), then checks out.
+let pending = [], pendTimer = null, who = null, whoTimer = null, lastPerson = null, lastAction = null;
+function msg(text, kind, extra) {
+  const m = $('msg'); m.className = kind || ''; m.hidden = !text && !extra;
+  m.innerHTML = (text ? `<span class="grow">${esc(text)}</span>` : '') + (extra || '');
+}
+const toolName = code => (tools.find(t => t.code === code) || {}).name || code;
+const person = handle => roster.find(p => p.handle === handle) || {name: handle, handle};
+const first = p => p.name.split(' ')[0];
+const list = codes => codes.map(toolName).join(', ');
+
+function checkIn(code) {
+  const l = loans[code];
+  delete loans[code];
+  log.unshift({t: Date.now(), kind: 'in', code, name: toolName(code), handle: l.handle});
+  lastAction = {kind: 'in', items: [[code, l]]};
+  commit();
+  msg(`Checked in: ${toolName(code)}, from ${person(l.handle).name}.`, 'ok', '<button id="undo">Undo</button>');
+}
+function checkOut(codes, p) {
+  const t = Date.now();
+  for (const code of codes) { loans[code] = {handle: p.handle, at: t}; log.unshift({t, kind: 'out', code, name: toolName(code), handle: p.handle}); }
+  lastAction = {kind: 'out', items: codes.map(c => [c])};
+  lastPerson = p; commit();
+  msg(`Checked out to ${p.name}: ${list(codes)}. Due ${dueText(t)}.`, 'ok', '<button id="undo">Undo</button>');
+}
+// The whole checkout history is kept (about 80 bytes a line, so years of use fit in the tablet's storage).
+// Only if storage ever fills up are the oldest lines dropped, and the screen says so.
+function commit() {
+  save('loans', loans);
+  for (;;) { try { localStorage.setItem('tt.log', JSON.stringify(log)); break; } catch { if (log.length < 1000) break; log = log.slice(0, Math.floor(log.length * 0.9)); logTrimmed = true; } }
+  renderTools();
+}
+let logTrimmed = false;
+function undo() {
+  const a = lastAction; if (!a) return; lastAction = null;
+  for (const [code, l] of a.items) { if (a.kind === 'out') delete loans[code]; else loans[code] = l; log.shift(); }
+  commit();
+  msg(`Undone: ${list(a.items.map(i => i[0]))} ${a.kind === 'out' ? 'not checked out' : 'still checked out'}.`, '');
+}
+
+function setWho(p) {   // name said before scanning: the next scans in the next minute go to them
+  who = p; clearTimeout(whoTimer);
+  if (p) { whoTimer = setTimeout(() => { who = null; if (!pending.length) msg('', ''); }, 60e3); msg(`Hi ${first(p)}. Scan your tools.`, ''); }
+}
+function clearPending(text) {
+  pending = []; clearTimeout(pendTimer); stopListening();
+  $('sugg').innerHTML = ''; $('who').value = '';
+  if (text) msg(text, 'bad');
+}
+function askWho() {
+  clearTimeout(pendTimer);
+  pendTimer = setTimeout(() => clearPending(`Not checked out: ${list(pending)}. Scan again and say your name.`), 90e3);
+  msg(`${list(pending)}: who's taking ${pending.length > 1 ? 'them' : 'it'}? Say your name or Discord handle.`, 'bad', '<button id="cancel">Cancel</button>');
+  // a one-tap shortcut for whoever checked out last
+  $('sugg').innerHTML = lastPerson ? `<button data-h="${esc(lastPerson.handle)}">${esc(lastPerson.name)} again<small>@${esc(lastPerson.handle)}</small></button>` : '';
+  listen();
+}
+function gotPerson(p) {
+  $('sugg').innerHTML = ''; $('who').value = ''; stopListening();
+  if (pending.length) { const codes = pending; pending = []; clearTimeout(pendTimer); checkOut(codes, p); setWho(null); }
+  else setWho(p);
+}
+
+function onScan(raw) {
+  const code = raw.trim(); if (!code) return;
+  show('check');
+  const tool = tools.find(t => t.code.toLowerCase() === code.toLowerCase());
+  if (!tool) {
+    const badge = roster.find(p => p.id === code || norm(p.handle) === norm(code));
+    if (badge) { gotPerson(badge); return; }   // a name badge works too
+    askNewTool(code); return;
+  }
+  if (loans[tool.code]) { pending = pending.filter(c => c !== tool.code); checkIn(tool.code); if (pending.length) askWho(); return; }
+  if (pending.includes(tool.code)) { askWho(); return; }
+  if (who) { checkOut([tool.code], who); setWho(who); return; }
+  pending.push(tool.code);
+  askWho();
+}
+
+function onNameText(text, spoken) {
+  const r = rankPeople(Array.isArray(text) ? text : [text], 0.6);
+  const heard = Array.isArray(text) ? text[0] : text;
+  if (r[0] && r[0].s >= 0.8 && (!r[1] || r[0].s - r[1].s >= 0.08)) { gotPerson(r[0].p); return; }
+  if (r.length) {
+    $('sugg').innerHTML = r.slice(0, 4).map((x, i) => `<button data-h="${esc(x.p.handle)}" class="${i === 0 ? 'top1' : ''}">${esc(x.p.name)}<small>@${esc(x.p.handle)}</small></button>`).join('');
+    msg(`${spoken ? `Heard "${heard}". ` : ''}Tap your name.`, 'bad', pending.length ? '<button id="cancel">Cancel</button>' : '');
+  } else msg(spoken ? `Heard "${heard}" but no one by that name. Try again or type.` : `No one called "${heard}". Add people in Setup.`, 'bad', pending.length ? '<button id="cancel">Cancel</button>' : '');
+}
+
+$('msg').addEventListener('click', e => {
+  if (e.target.id === 'undo') undo();
+  if (e.target.id === 'cancel') { const c = list(pending); clearPending(); msg(`Cancelled: ${c} not checked out.`, ''); }
+});
+$('sugg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) gotPerson(person(b.dataset.h)); });
+$('who').addEventListener('input', e => {
+  const q = e.target.value;
+  if (!norm(q)) { $('sugg').innerHTML = ''; return; }
+  $('sugg').innerHTML = rankPeople([q], 0.6).slice(0, 4).map((x, i) => `<button data-h="${esc(x.p.handle)}" class="${i === 0 ? 'top1' : ''}">${esc(x.p.name)}<small>@${esc(x.p.handle)}</small></button>`).join('');
+});
+$('who').addEventListener('keydown', e => { if (e.key === 'Enter' && !scanning) onNameText(e.target.value); });
+
+// unknown label: name it here, so labelling 200 tools is scan, type, Enter
+function askNewTool(code) {
+  msg('', 'bad', `<span>New barcode <b>${esc(code)}</b>. What tool is it?</span><input id="newname" autocomplete="off" placeholder="e.g. Circular saw" aria-label="Tool name"><button class="red" id="newadd">Add tool</button>`);
+  const add = () => {
+    const name = $('newname').value.trim(); if (!name) return;
+    tools.push({code, name}); save('tools', tools); renderTools();
+    msg(`Added ${name} (${code}) to the library. Scan it again to check it out.`, 'ok');
+  };
+  $('newadd').addEventListener('click', add);
+  $('newname').addEventListener('keydown', e => { if (e.key === 'Enter' && !scanning) add(); });
+  $('newname').focus();
+}
+
+// USB scanners type fast and end with Enter. Catch that anywhere on the page.
+let buf = '', times = [], scanning = false;
+document.addEventListener('keydown', e => {
+  if (/^c-|^b-|^lib-/.test(e.target.id || '')) return;
+  const t = performance.now();
+  if (e.key === 'Enter') {
+    const fast = times.length >= 3 && (times[times.length - 1] - times[0]) / (times.length - 1) < 40;
+    const typing = e.target.tagName === 'INPUT';
+    if (buf && (fast || !typing)) {
+      e.preventDefault(); scanning = true;
+      if (typing && e.target.value.endsWith(buf)) e.target.value = e.target.value.slice(0, -buf.length);
+      onScan(buf);
+      setTimeout(() => scanning = false, 0);
+    }
+    buf = ''; times = []; return;
+  }
+  if (e.key.length !== 1) return;
+  if (times.length && t - times[times.length - 1] > 300) { buf = ''; times = []; }
+  buf += e.key; times.push(t);
+}, true);
+
+function dueAt(at) {
+  const [hh, mm] = (cfg.due || '21:00').split(':').map(Number);
+  const d = new Date(at); d.setHours(hh, mm, 0, 0);
+  if (d.getTime() <= at) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+const dueText = at => new Date(dueAt(at)).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+const when = t => new Date(t).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'});
+
+function renderTools() {
+  // check in/out: recent activity
+  $('recent').innerHTML = log.length ? `<table><tbody>${log.slice(0, 12).map(l => `<tr>
+      <td>${esc(l.name || toolName(l.code))}</td><td>${l.kind === 'out' ? 'Checked out' : 'Checked in'}</td><td>${esc(person(l.handle).name)}</td><td class="due">${esc(when(l.t))}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">Nothing yet. Scan a tool to start.</div>';
+  // library: checked out first, then everything in the trailer
+  const q = norm($('lib-q').value);
+  const hit = t => !q || norm(t.name + ' ' + t.code).includes(q);
+  const out = Object.entries(loans).map(([code, l]) => ({code, ...l, late: Date.now() > dueAt(l.at)})).filter(i => hit({name: toolName(i.code) + ' ' + person(i.handle).name, code: i.code})).sort((a, b) => b.late - a.late || a.at - b.at);
+  const late = out.filter(i => i.late).length;
+  const inT = tools.filter(t => !loans[t.code] && hit(t)).sort((a, b) => a.name.localeCompare(b.name));
+  $('outh').textContent = `Checked out (${out.length})` + (late ? ` · ${late} overdue` : '');
+  $('outwrap').innerHTML = out.length ? `<table><tbody>${out.map(i => `<tr>
+      <td>${esc(toolName(i.code))}</td><td>${esc(person(i.handle).name)}</td>
+      <td class="due${i.late ? ' late' : ''}">${i.late ? 'Overdue, due' : 'Due'} ${esc(dueText(i.at))}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="empty">${q ? 'No checked-out tools match.' : 'Nothing is checked out.'}</div>`;
+  $('inh').textContent = `In the trailer (${inT.length})`;
+  $('inwrap').innerHTML = inT.length ? `<table><tbody>${inT.map(t => `<tr><td>${esc(t.name)}</td><td class="due">${esc(t.code)}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="empty">${q ? 'No tools in the trailer match.' : 'No tools yet. Scan a new label to add one.'}</div>`;
+  $('libh').textContent = `Library (${tools.length} tools)`;
+  if (typeof showAll !== 'undefined' && showAll) renderAll();
+  // demo only: buttons that act like scanning a label
+  $('demoscan').hidden = !cfg.demo || $('v-check').hidden;
+  if (cfg.demo) $('demobtns').innerHTML = tools.slice(0, 8).map(t => `<button data-c="${esc(t.code)}">${esc(t.name)}<small>${esc(t.code)}</small></button>`).join('');
+}
+$('lib-q').addEventListener('input', renderTools);
+// full checkout history, newest first; the search box filters it too
+let showAll = false;
+function renderAll() {
+  const q = norm($('lib-q').value);
+  const rows = log.filter(l => !q || norm([l.name || toolName(l.code), l.code, person(l.handle).name, l.handle].join(' ')).includes(q));
+  const shown = rows.slice(0, 1000);
+  const full = t => new Date(t).toLocaleString([], {year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+  $('allwrap').innerHTML = `<h3 class="sub">Checkout history (${rows.length}${q ? ' matching' : ''})</h3>` + (shown.length ? `<table><tbody>${shown.map(l => `<tr>
+      <td>${esc(l.name || toolName(l.code))}</td><td>${l.kind === 'out' ? 'Checked out' : 'Checked in'}</td><td>${esc(person(l.handle).name)}</td><td class="due">${esc(full(l.t))}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">No checkouts yet.</div>');
+  const first = log.length ? full(log[log.length - 1].t) : '';
+  $('allnote').textContent = (rows.length > shown.length ? `Showing the newest 1,000. ` : '') + (first ? `Since ${first}. ` : '') + (logTrimmed ? 'Storage was full, so the oldest lines were dropped. ' : '') + 'Setup has Copy history (CSV).';
+}
+$('b-all').addEventListener('click', () => {
+  showAll = !showAll;
+  $('allwrap').hidden = !showAll;
+  document.querySelector('#v-library .tablewrap').hidden = showAll;
+  $('b-all').textContent = showAll ? 'Back to the library' : 'Show full checkout history';
+  if (showAll) renderAll(); else $('allnote').textContent = '';
+});
+$('lib-q').addEventListener('input', () => { if (showAll) renderAll(); });
+$('demobtns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('demobtns').hidden = true; onScan(b.dataset.c); } });
+$('demotoggle').addEventListener('click', () => { $('demobtns').hidden = !$('demobtns').hidden; });
+
+// overdue alerts: one POST per loan, once it is past due
+async function checkOverdue() {
+  if (!cfg.hook) return;
+  for (const [code, l] of Object.entries(loans)) {
+    if (l.told || Date.now() <= dueAt(l.at)) continue;
+    const p = person(l.handle);
+    // A Discord channel webhook URL gets a Discord message that pings the person; any other URL gets plain JSON.
+    const discord = /^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\//.test(cfg.hook);
+    const body = discord
+      ? {username: 'Tool trailer', content: `${p.id ? '<@' + p.id + '>' : '@' + l.handle} the **${toolName(code)}** has been out since ${new Date(l.at).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'})}. Please bring it back to the trailer.`, allowed_mentions: {users: p.id ? [p.id] : []}}
+      : {type: 'tool_overdue', tool: code, toolName: toolName(code), handle: l.handle, discordId: p.id || null, name: p.name, outSince: new Date(l.at).toISOString(), dueAt: new Date(dueAt(l.at)).toISOString()};
+    try {
+      const r = await fetch(cfg.hook, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+      if (r.ok) { l.told = Date.now(); save('loans', loans); }
+    } catch {}
+  }
+}
+
+// cell spread warning: when the gap between the highest and lowest cell stays at or above the
+// limit for 15 minutes (short spikes near full or empty are normal), show it on screen and send
+// one alert to the alert URL. At most one alert a day; it re-arms once the spread drops back.
+let spreadSince = null, spreadAlarm = false;
+const SPREAD_HOLD = 15 * 60e3;
+async function checkSpread() {
+  const sp = spreadMv(), lim = cfg.spreadWarn || 100;
+  if (sp == null) return;
+  if (sp >= lim) spreadSince ??= Date.now();
+  else if (sp < lim - 10) { spreadSince = null; spreadAlarm = false; }
+  if (!spreadSince || Date.now() - spreadSince < SPREAD_HOLD || spreadAlarm) return;
+  spreadAlarm = true;
+  const last = load('spreadTold', 0);
+  if (!cfg.hook || Date.now() - last < 86400e3) return;
+  const discord = /^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\//.test(cfg.hook);
+  const soc = now.soc == null ? '' : ` Battery at ${Math.round(now.soc)}%.`;
+  const body = discord
+    ? {username: 'Tool trailer', content: `⚠️ **Trailer battery check:** the cells are ${sp} mV apart (warning at ${lim} mV) and have been for 15 minutes.${soc} Please look at the BMS in the JK app.`, allowed_mentions: {parse: []}}
+    : {type: 'battery_cell_spread', spreadMv: sp, thresholdMv: lim, soc: now.soc, since: new Date(spreadSince).toISOString(), at: new Date().toISOString()};
+  try { const r = await fetch(cfg.hook, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}); if (r.ok) save('spreadTold', Date.now()); } catch {}
+}
+
+// ---------- voice ----------
+// Starts by itself after a scan; the button starts it again (or first, to say your name before scanning).
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopListening() { if (rec) { try { rec.abort(); } catch {} rec = null; } $('mic').classList.remove('on'); $('miclabel').textContent = 'Say your name'; }
+function listen(fromButton) {
+  if (!SR) { if (fromButton) msg("Voice isn't available in this browser. Type your name instead.", 'bad'); return; }
+  stopListening();
+  try {
+    const r = rec = new SR(); r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 5;
+    r.onresult = e => onNameText(Array.from(e.results[0]).map(a => a.transcript), true);
+    r.onerror = ev => { if (rec === r && ev.error !== 'aborted') msg("Couldn't hear that. Tap Say your name to try again, or type.", 'bad', pending.length ? '<button id="cancel">Cancel</button>' : ''); };
+    r.onend = () => { if (rec === r) { rec = null; $('mic').classList.remove('on'); $('miclabel').textContent = 'Say your name'; } };
+    r.start(); $('mic').classList.add('on'); $('miclabel').textContent = 'Listening…';
+  } catch { rec = null; if (fromButton) msg("Voice isn't available here. Type your name instead.", 'bad'); }
+}
+$('mic').addEventListener('click', () => listen(true));
+
+// ---------- setup ----------
+const csv = text => text.split(/\n/).map(l => l.split(',').map(s => s.trim())).filter(r => r[0]);
+function fillSetup() {
+  $('c-demo').checked = cfg.demo; $('c-esp').value = cfg.esp; $('c-kwh').value = cfg.kwh; $('c-max').value = cfg.maxW; $('c-spread').value = cfg.spreadWarn;
+  $('c-paths').value = Object.entries(cfg.paths).map(([k, v]) => `${k} = ${v}`).join('\n');
+  $('c-shelly').value = cfg.shellys.join('\n'); $('c-due').value = cfg.due; $('c-hook').value = cfg.hook; $('c-upd').value = cfg.updateUrl || '';
+  $('c-roster').value = roster.map(p => [p.name, p.handle, p.id].join(', ')).join('\n');
+  $('c-tools').value = tools.map(t => [t.code, t.name].join(', ')).join('\n');
+  $('c-circ').innerHTML = cfg.circuits.map((n, i) => `<label for="c-circ-${i}">Shelly ${Math.floor(i / 4) + 1}, channel ${i % 4}</label><input id="c-circ-${i}" value="${esc(n)}">`).join('');
+}
+function readSetup() {
+  const wasDemo = cfg.demo, oldShellys = cfg.shellys.join();
+  cfg.demo = $('c-demo').checked; cfg.esp = $('c-esp').value.trim(); cfg.kwh = +$('c-kwh').value || 15; cfg.maxW = +$('c-max').value || 1800; cfg.spreadWarn = +$('c-spread').value || 100;
+  cfg.paths = Object.fromEntries($('c-paths').value.split('\n').map(l => l.split('=').map(s => s.trim())).filter(r => r[0] && r.length === 2));
+  cfg.shellys = $('c-shelly').value.split('\n').map(s => s.trim()).filter(Boolean);
+  cfg.due = $('c-due').value || '21:00'; cfg.hook = $('c-hook').value.trim(); cfg.updateUrl = $('c-upd').value.trim();
+  cfg.circuits = cfg.circuits.map((n, i) => $('c-circ-' + i).value.trim() || n);
+  roster = csv($('c-roster').value).map(([name, handle, id]) => ({name, handle: (handle || name).replace(/^@/, ''), id: id || ''}));
+  tools = csv($('c-tools').value).map(([code, name]) => ({code, name: name || code}));
+  if (wasDemo && !cfg.demo) {
+    for (const k in loans) if (loans[k].sample) delete loans[k];
+    log = log.filter(l => !l.sample);
+  }
+  saveAll();
+  if (wasDemo !== cfg.demo || oldShellys !== cfg.shellys.join()) { for (const k in now) now[k] = null; circ.forEach(c => { c.w = c.a = c.on = null; }); openShellys(); }
+  renderPower(); renderTools(); drawChart();
+}
+$('v-setup').addEventListener('change', e => { if (!/^b-/.test(e.target.id)) readSetup(); });
+
+const backup = () => JSON.stringify({v: 1, saved: new Date().toString(), cfg, roster, tools, loans, log}, null, 1);
+$('b-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(backup()); $('b-msg').textContent = 'Copied.'; } catch { $('b-in').value = backup(); $('b-msg').textContent = "Couldn't copy here, so the backup is in the box above. Select it and copy."; } });
+$('b-dl').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([backup()], {type: 'application/json'}));
+  const d = new Date(); a.download = `trailer-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  a.click(); $('b-msg').textContent = 'If nothing downloaded, use Copy backup.';
+});
+$('b-csv').addEventListener('click', async () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [['time', 'action', 'barcode', 'tool', 'handle', 'name'], ...log.map(l => [new Date(l.t).toLocaleString(), l.kind === 'out' ? 'checked out' : 'checked in', l.code, l.name || toolName(l.code), l.handle, person(l.handle).name])];
+  const text = rows.map(r => r.map(q).join(',')).join('\n');
+  try { await navigator.clipboard.writeText(text); $('b-msg').textContent = `Copied ${log.length} rows.`; } catch { $('b-in').value = text; $('b-msg').textContent = "Couldn't copy here, so the history is in the box above."; }
+});
+$('b-restore').addEventListener('click', () => {
+  try {
+    const b = JSON.parse($('b-in').value);
+    if (!b || b.v !== 1) throw 0;
+    Object.assign(cfg, b.cfg); roster = b.roster || []; tools = b.tools || []; loans = b.loans || {}; log = b.log || [];
+    saveAll(); fillSetup(); renderTools(); openShellys(); $('b-msg').textContent = 'Restored.'; $('b-in').value = '';
+  } catch { $('b-msg').textContent = "That doesn't look like a backup from this screen."; }
+});
+
+// ---------- software updates ----------
+// The tablet file (dist/index.html) carries a built-in copy of the app. When online, the app fetches the
+// published app.html from the update address; if it is newer it is kept on the tablet and the loader in
+// index.html starts it instead of the built-in copy. A download that fails to start twice is thrown away.
+const APP_VERSION = document.querySelector('meta[name="app-version"]')?.content || 'dev';
+let updateReady = false;
+const updMsg = t => { $('upd-msg').textContent = t; };
+async function checkUpdate(manual, now) {
+  if (!cfg.updateUrl) { if (manual) updMsg('Set an update address first.'); return false; }
+  if (manual) updMsg('Checking…');
+  try {
+    const r = await fetch(cfg.updateUrl + (cfg.updateUrl.includes('?') ? '&' : '?') + 't=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const html = await r.text();
+    const v = (html.match(/name="app-version" content="([^"]+)"/) || [])[1];
+    if (!v || v === 'dev' || !html.includes('id="v-power"')) throw new Error("that address isn't the trailer app");
+    const have = [APP_VERSION, localStorage.getItem('tt.appver') || ''].sort().pop();
+    if (v > have) {
+      localStorage.setItem('tt.app', html); localStorage.setItem('tt.appver', v); localStorage.removeItem('tt.appboots');
+      updateReady = true;
+      if (now) { updMsg(`Version ${v} downloaded. Restarting…`); return true; }
+      updMsg(`Version ${v} downloaded. It starts the next time the screen is idle on Power, or press Restart now.`);
+      if (!$('b-restart')) $('b-upd').insertAdjacentHTML('afterend', '<button class="red" id="b-restart">Restart now</button>');
+    } else if (manual) updMsg(`Screen is up to date (newest published: ${v}).`);
+  } catch (e) { if (manual) updMsg(`Couldn't check: ${e.message || 'no connection'}. The screen keeps running this version.`); }
+  return false;
+}
+// Ask the bridge to fetch and install its newest firmware from GitHub (it skips if already current).
+async function updateBridge() {
+  if (cfg.demo) return 'Bridge: skipped in demo mode.';
+  try {
+    const r = await fetch(cfg.esp + '/button/Install firmware update/press', {method: 'POST'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return 'Bridge: asked to install its newest firmware. If there is one, it restarts within a few minutes and the power numbers pause meanwhile.';
+  } catch (e) { return `Bridge: couldn't reach it (${e.message || 'no connection'}).`; }
+}
+$('upd-ver').textContent = APP_VERSION;
+$('b-upd').addEventListener('click', async () => {
+  const restart = await checkUpdate(true, true);
+  const screen = $('upd-msg').textContent, bridge = await updateBridge();
+  updMsg(screen + ' ' + bridge);
+  if (restart) setTimeout(() => location.reload(), 2500);
+});
+$('v-setup').addEventListener('click', e => { if (e.target.id === 'b-restart') location.reload(); });
+$('b-builtin').addEventListener('click', () => {
+  ['tt.app', 'tt.appver', 'tt.appboots'].forEach(k => localStorage.removeItem(k));
+  updMsg('Going back to the built-in version…'); setTimeout(() => location.reload(), 600);
+});
+
+// ---------- run ----------
+const demoDay = demoHistory(1, 300e3), demoLong = demoHistory(90, 900e3);
+async function tick() {
+  if (cfg.demo) demoTick(); else await pollEsp();
+  checkSpread(); renderPower(); record();
+}
+show(location.hash.slice(1) || 'power');
+renderTools();
+openShellys();
+tick();
+setInterval(tick, 3000);
+setInterval(() => { renderTools(); checkOverdue(); if (!$('v-history').hidden) drawChart(); }, 60e3);
+// started fine: tell the loader this version works
+try { localStorage.setItem('tt.appok', APP_VERSION); localStorage.removeItem('tt.appboots'); } catch {}
+setTimeout(() => checkUpdate(false), 30e3);
+setInterval(() => checkUpdate(false), 4 * 3600e3);
+}
+</script>
+
+</body>
+</html>
