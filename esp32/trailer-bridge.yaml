@@ -82,15 +82,22 @@ update:
     id: fw_update
     name: Firmware
     source: ${update_manifest}
-    update_interval: 6h
+    # Checked only when the button below is pressed: the HTTPS download needs memory that
+    # Bluetooth is using, so the check pauses the BMS link first.
+    update_interval: never
 
 button:
   - platform: template
     name: Install firmware update
     on_press:
+      - switch.turn_off: bms_ble_link
+      - delay: 5s
       - component.update: fw_update
-      - delay: 10s
-      - update.perform: fw_update
+      - delay: 15s
+      - update.perform: fw_update   # does nothing if this firmware is already the newest
+      # Still running after 2 minutes: there was no update, or it failed. Bring the BMS back.
+      - delay: 120s
+      - switch.turn_on: bms_ble_link
   - platform: restart
     name: Restart
 
@@ -98,6 +105,7 @@ button:
 web_server:
   port: 80
   version: 3
+  local: true   # the bridge's own page works with no internet (its scripts are built into the firmware)
 
 # ---------- T-CAN485 board pins (from dresslerc/eg4-6000xp-esphome) ----------
 output:

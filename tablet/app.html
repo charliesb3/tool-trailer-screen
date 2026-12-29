@@ -354,12 +354,12 @@ const save = (k, v) => { try { localStorage.setItem('tt.' + k, JSON.stringify(v)
 
 // ---------- config and records (same storage keys as earlier versions) ----------
 const defaults = {
-  demo: true, esp: 'http://192.168.1.50', kwh: 15, maxW: 1800, due: '21:00', hook: '', spreadWarn: 100, updateUrl: 'https://charliesb3.github.io/tool-trailer-screen/app.html',
+  demo: true, esp: 'http://192.168.8.50', kwh: 15, maxW: 1800, due: '21:00', hook: '', spreadWarn: 100, updateUrl: 'https://charliesb3.github.io/tool-trailer-screen/app.html',
   // names match files/code/esp32/trailer-bridge.yaml
   paths: {soc:'/sensor/Battery SOC', volts:'/sensor/Battery Voltage', charge:'/sensor/Battery Charge',
           discharge:'/sensor/Battery Discharge', load:'/sensor/Load Power', pv:'/sensor/PV Power',
           temp:'/sensor/Battery Temperature', cellmin:'/sensor/Cell Min', cellmax:'/sensor/Cell Max'},
-  shellys: ['192.168.1.51', '192.168.1.52'],
+  shellys: ['192.168.8.51', '192.168.8.52'],   // the trailer router's usual range; reserve these addresses there
   circuits: ['Saw bench', 'Compressor', 'Charging wall', 'Lights', 'Fridge', 'Welder outlet', 'Fans', 'Spare']
 };
 // Sample people and tools so the demo works; replace in Setup.
@@ -410,25 +410,36 @@ const circ = Array.from({length: 8}, () => ({w: null, a: null, on: null}));
 let espOk = false;
 const shellyOk = [];
 
+// One request at a time (the ESP32's web server handles only a few connections at once), each given
+// up to 2.5 s, and a new round never starts while the last is still going.
+let polling = false, espFails = 0;
 async function pollEsp() {
-  if (cfg.demo) return;
+  if (cfg.demo || polling) return;
+  polling = true;
   let any = false;
-  await Promise.all(Object.entries(cfg.paths).map(async ([k, p]) => {
-    if (!p) return;
-    try {
-      const r = await fetch(cfg.esp.replace(/\/$/, '') + p, {cache: 'no-store'});
-      const j = await r.json();
-      const v = typeof j.value === 'number' ? j.value : parseFloat(j.state);
-      if (!isNaN(v)) { now[k] = v; any = true; }
-    } catch {}
-  }));
+  try {
+    let first = true;
+    for (const [k, p] of Object.entries(cfg.paths)) {
+      if (!p) continue;
+      try {
+        const r = await fetch(cfg.esp.replace(/\/$/, '') + p, {cache: 'no-store', signal: AbortSignal.timeout(2500)});
+        const j = await r.json();
+        const v = typeof j.value === 'number' ? j.value : parseFloat(j.state);
+        if (!isNaN(v)) { now[k] = v; any = true; }
+      } catch { if (first) break; }   // the first one failed: the bridge is unreachable, so don't wait on the rest
+      first = false;
+    }
+  } finally { polling = false; }
+  espFails = any ? 0 : espFails + 1;
+  if (espFails >= 3) for (const k in now) now[k] = null;   // bridge gone for a while: show blanks, not old numbers
   espOk = any;
 }
 
-const sockets = [];
+const sockets = [], askTimers = [];
 function openShellys() {
   sockets.forEach(s => { try { s.close(); } catch {} });
   sockets.length = 0;
+  askTimers.forEach(clearInterval); askTimers.length = 0;
   if (cfg.demo) return;
   cfg.shellys.slice(0, 2).forEach((host, box) => {
     if (!host) return;
@@ -453,7 +464,7 @@ function openShellys() {
     };
     const ask = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({id: Date.now(), src: 'trailer-tablet', method: 'Shelly.GetStatus'})); };
     connect();
-    setInterval(ask, 3000);
+    askTimers.push(setInterval(ask, 3000));
   });
 }
 
