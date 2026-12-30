@@ -379,7 +379,9 @@ const defaults = {
           discharge:'/sensor/Battery Discharge', load:'/sensor/Load Power', pv:'/sensor/PV Power',
           temp:'/sensor/Battery Temperature', cellmin:'/sensor/Cell Min', cellmax:'/sensor/Cell Max',
           // straight from the BMS over Bluetooth, when the bridge has the Bluetooth add-on; preferred over the inverter's
-          bcellmin:'/sensor/BMS Cell Min', bcellmax:'/sensor/BMS Cell Max'},
+          bcellmin:'/sensor/BMS Cell Min', bcellmax:'/sensor/BMS Cell Max',
+          // the battery's own readings, used when the inverter's are missing (not wired yet, or offline)
+          bsoc:'/sensor/BMS SOC', bvolts:'/sensor/BMS Voltage', bpower:'/sensor/BMS Power', btemp:'/sensor/BMS Temp 1'},
   shellys: ['192.168.8.51', '192.168.8.52'],   // the trailer router's usual range; reserve these addresses there
   circuits: ['Saw bench', 'Compressor', 'Charging wall', 'Lights', 'Fridge', 'Welder outlet', 'Fans', 'Spare']
 };
@@ -427,9 +429,9 @@ poke();
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 
 // ---------- live readings ----------
-const now = {soc: null, volts: null, charge: null, discharge: null, load: null, pv: null, temp: null, cellmin: null, cellmax: null, bcellmin: null, bcellmax: null};
+const now = {soc: null, volts: null, charge: null, discharge: null, load: null, pv: null, temp: null, cellmin: null, cellmax: null, bcellmin: null, bcellmax: null, bsoc: null, bvolts: null, bpower: null, btemp: null};
 const circ = Array.from({length: 8}, () => ({w: null, a: null, on: null}));
-let espOk = false;
+let espOk = false, invOk = false, bmsOk = false, bmsSeen = false, espErr = '';
 const shellyOk = [];
 
 // One request at a time (the ESP32's web server handles only a few connections at once), each given
@@ -438,23 +440,34 @@ let polling = false, espFails = 0;
 async function pollEsp() {
   if (cfg.demo || polling) return;
   polling = true;
-  let any = false;
+  let any = false, reached = false;
+  const got = {};
   try {
-    let first = true;
     for (const [k, p] of Object.entries(cfg.paths)) {
       if (!p) continue;
       try {
         const r = await fetch(cfg.esp.replace(/\/$/, '') + p, {cache: 'no-store', signal: AbortSignal.timeout(2500)});
+        reached = true;
+        if (!r.ok) continue;   // that sensor isn't in this firmware (e.g. no Bluetooth add-on)
         const j = await r.json();
         const v = typeof j.value === 'number' ? j.value : parseFloat(j.state);
-        if (!isNaN(v)) { now[k] = v; any = true; }
-      } catch { if (first) break; }   // the first one failed: the bridge is unreachable, so don't wait on the rest
-      first = false;
+        if (!isNaN(v)) { got[k] = v; any = true; }
+      } catch (e) {
+        if (!reached) { espErr = e.name === 'TimeoutError' ? 'no answer' : (e.message || String(e)); break; }   // the bridge is unreachable: don't wait on the rest
+      }
     }
   } finally { polling = false; }
-  espFails = any ? 0 : espFails + 1;
-  if (espFails >= 3) for (const k in now) now[k] = null;   // bridge gone for a while: show blanks, not old numbers
-  espOk = any;
+  if (reached) espErr = '';
+  espFails = reached ? 0 : espFails + 1;
+  if (reached) { for (const k in now) now[k] = got[k] ?? null; }
+  else if (espFails >= 3) for (const k in now) now[k] = null;   // bridge gone for a while: show blanks, not old numbers
+  espOk = reached;
+  invOk = ['soc', 'charge', 'discharge', 'load', 'pv', 'volts'].some(k => got[k] != null);
+  bmsOk = ['bsoc', 'bvolts', 'bpower'].some(k => got[k] != null);
+  bmsSeen ||= bmsOk;
+  // Inverter values missing: use the battery's own (BMS power is positive while charging, negative while discharging)
+  now.soc ??= now.bsoc; now.volts ??= now.bvolts; now.temp ??= now.btemp;
+  if (now.charge == null && now.discharge == null && now.bpower != null) { now.charge = Math.max(0, now.bpower); now.discharge = Math.max(0, -now.bpower); }
 }
 
 const sockets = [], askTimers = [];
@@ -578,7 +591,11 @@ function renderPower() {
   const parts = [];
   if (cfg.demo) parts.push('Demo data');
   else {
-    parts.push(espOk ? 'Inverter online' : '<span class="warn">Inverter offline</span>');
+    if (!espOk) parts.push(`<span class="warn">Bridge not reachable${espErr ? ' (' + esc(espErr) + ')' : ''}</span>`);
+    else {
+      parts.push(invOk ? 'Inverter online' : '<span class="warn">Inverter offline</span>');
+      if (bmsSeen) parts.push(bmsOk ? 'Battery Bluetooth online' : '<span class="warn">Battery Bluetooth offline</span>');
+    }
     cfg.shellys.slice(0, 2).forEach((_, i) => parts.push(shellyOk[i] ? `Shelly ${i + 1} online` : `<span class="warn">Shelly ${i + 1} offline</span>`));
   }
   if (spreadAlarm) parts.push(`<span class="warn">Check battery: cells ${spreadMv()} mV apart</span>`);

@@ -105,6 +105,10 @@ web_server:
   port: 80
   version: 3
   local: true   # the bridge's own page works with no internet (its scripts are built into the firmware)
+  # Chrome asks the bridge before a page from elsewhere (the tablet file) may read it ("private network
+  # access"); answer yes for any page. Read-only data, and the Wi-Fi itself is the gate.
+  enable_private_network_access: true
+  allowed_origins: ["*"]
 
 # ---------- T-CAN485 board pins (from dresslerc/eg4-6000xp-esphome) ----------
 output:
