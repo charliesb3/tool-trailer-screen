@@ -41,11 +41,13 @@ jobs:
         id: esp
         uses: esphome/build-action@v8.1.0
         with:
-          yaml-file: esp32/trailer-bridge.yaml
+          # With the repo variable BMS_MAC set, build the Bluetooth version so wireless updates keep it
+          yaml-file: ${{ vars.BMS_MAC != '' && 'esp32/trailer-bridge-ble.yaml' || 'esp32/trailer-bridge.yaml' }}
           complete-manifest: true
           release-summary: Trailer bridge ${{ steps.fwv.outputs.v }}
           substitutions: |
             fw_version=${{ steps.fwv.outputs.v }}
+            bms_mac=${{ vars.BMS_MAC || '00:00:00:00:00:00' }}
 
       - name: Collect firmware
         run: |

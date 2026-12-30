@@ -1,0 +1,83 @@
+# Trailer bridge WITH the JK BMS over Bluetooth: everything in trailer-bridge.yaml, plus the BMS's own
+# readings (cell voltages, current, temperatures, balancing) straight from the battery.
+#
+# Needs the BMS's Bluetooth address (not a secret):
+#   - GitHub: repository variable BMS_MAC. When it's set, GitHub builds and publishes this file instead
+#     of trailer-bridge.yaml, so wireless updates keep Bluetooth.
+#   - Mac:    esphome -s bms_mac C8:47:80:12:34:56 run trailer-bridge-ble.yaml
+#
+# Sensor names start with "BMS " so they sit beside the inverter's "Cell Max"/"Cell Min". The tablet
+# prefers the BMS cell readings when they're there.
+
+substitutions:
+  bms_mac: "00:00:00:00:00:00"
+
+packages:
+  base: !include trailer-bridge.yaml
+
+external_components:
+  - source: github://syssi/esphome-jk-bms@main
+    components: [jk_bms_ble]
+    refresh: 1d
+
+logger:
+  logs:
+    esp32_ble_tracker: WARN
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: false
+
+ble_client:
+  - mac_address: ${bms_mac}
+    id: bms_ble
+
+jk_bms_ble:
+  - ble_client_id: bms_ble
+    id: bms
+    protocol_version: JK02_32S   # V19 hardware reported working with this
+    throttle: 5s
+
+sensor:
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms
+    min_cell_voltage:
+      name: "BMS Cell Min"
+    max_cell_voltage:
+      name: "BMS Cell Max"
+    delta_cell_voltage:
+      name: "BMS Cell Delta"
+    total_voltage:
+      name: "BMS Voltage"
+    current:
+      name: "BMS Pack Current"
+    power:
+      name: "BMS Power"
+    state_of_charge:
+      name: "BMS SOC"
+    temperature_sensor_1:
+      name: "BMS Temp 1"
+    temperature_sensor_2:
+      name: "BMS Temp 2"
+
+binary_sensor:
+  - platform: jk_bms_ble
+    jk_bms_ble_id: bms
+    balancing:
+      name: "BMS Balancing"
+    online_status:
+      name: "BMS Online"
+
+switch:
+  - platform: ble_client
+    ble_client_id: bms_ble
+    id: bms_ble_link
+    name: "BMS Bluetooth link"
+
+script:
+  - id: !extend before_update
+    then:
+      - switch.turn_off: bms_ble_link
+  - id: !extend after_update
+    then:
+      - switch.turn_on: bms_ble_link

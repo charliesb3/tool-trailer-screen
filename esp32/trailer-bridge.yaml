@@ -63,6 +63,9 @@ http_request:
 
 ota:
   - platform: http_request
+    on_begin:
+      then:
+        - script.execute: before_update
 
 update:
   - platform: http_request
@@ -75,11 +78,27 @@ button:
   - platform: template
     name: Install firmware update
     on_press:
+      - script.execute: before_update
+      - delay: 5s
       - component.update: fw_update
       - delay: 15s
       - update.perform: fw_update   # does nothing if this firmware is already the newest
+      # Still running after 2 minutes: there was no update, or it failed.
+      - delay: 120s
+      - script.execute: after_update
+
   - platform: restart
     name: Restart
+
+# Hooks around a firmware download. They only log here; trailer-bridge-ble.yaml adds
+# "pause Bluetooth" (the HTTPS download needs memory Bluetooth uses) and "resume Bluetooth".
+script:
+  - id: before_update
+    then:
+      - logger.log: "Preparing for firmware update"
+  - id: after_update
+    then:
+      - logger.log: "No update installed"
 
 # Tablet reads values here. ESPHome sends Access-Control-Allow-Origin: * so the tablet page can fetch them.
 web_server:
@@ -282,5 +301,4 @@ sensor:
     address: 100
     value_type: U_WORD
 
-# Bluetooth to the JK BMS was removed on 2026-12-30: the battery's details come through the inverter.
-# The earlier Bluetooth version is in this repo's history if it's ever needed.
+# Bluetooth to the JK BMS is optional: trailer-bridge-ble.yaml is this file plus Bluetooth.

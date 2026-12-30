@@ -377,7 +377,9 @@ const defaults = {
   // names match files/code/esp32/trailer-bridge.yaml
   paths: {soc:'/sensor/Battery SOC', volts:'/sensor/Battery Voltage', charge:'/sensor/Battery Charge',
           discharge:'/sensor/Battery Discharge', load:'/sensor/Load Power', pv:'/sensor/PV Power',
-          temp:'/sensor/Battery Temperature', cellmin:'/sensor/Cell Min', cellmax:'/sensor/Cell Max'},
+          temp:'/sensor/Battery Temperature', cellmin:'/sensor/Cell Min', cellmax:'/sensor/Cell Max',
+          // straight from the BMS over Bluetooth, when the bridge has the Bluetooth add-on; preferred over the inverter's
+          bcellmin:'/sensor/BMS Cell Min', bcellmax:'/sensor/BMS Cell Max'},
   shellys: ['192.168.8.51', '192.168.8.52'],   // the trailer router's usual range; reserve these addresses there
   circuits: ['Saw bench', 'Compressor', 'Charging wall', 'Lights', 'Fridge', 'Welder outlet', 'Fans', 'Spare']
 };
@@ -425,7 +427,7 @@ poke();
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 
 // ---------- live readings ----------
-const now = {soc: null, volts: null, charge: null, discharge: null, load: null, pv: null, temp: null, cellmin: null, cellmax: null};
+const now = {soc: null, volts: null, charge: null, discharge: null, load: null, pv: null, temp: null, cellmin: null, cellmax: null, bcellmin: null, bcellmax: null};
 const circ = Array.from({length: 8}, () => ({w: null, a: null, on: null}));
 let espOk = false;
 const shellyOk = [];
@@ -533,7 +535,10 @@ function chevrons(inW, outW) {
   const r = Math.max(a, b) / Math.min(a, b), big = r < 1.15 ? 1 : r < 5 ? 2 : 3;
   return a >= b ? [big, 1] : [1, big];
 }
-const spreadMv = () => now.cellmin == null || now.cellmax == null ? null : Math.round((now.cellmax - now.cellmin) * 1000);
+const spreadMv = () => {
+  const [lo, hi] = now.bcellmin != null && now.bcellmax != null ? [now.bcellmin, now.bcellmax] : [now.cellmin, now.cellmax];
+  return lo == null || hi == null ? null : Math.round((hi - lo) * 1000);
+};
 function renderPower() {
   const soc = now.soc;
   const flow = now.charge == null && now.discharge == null ? null : (now.charge || 0) - (now.discharge || 0);   // into the battery
