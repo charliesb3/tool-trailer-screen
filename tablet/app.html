@@ -62,7 +62,10 @@ section[hidden]{display:none!important}
 .nowrow .figs{grid-template-columns:repeat(5,minmax(0,1fr))}
 .nowrow .fig b{font:700 26pt/1 var(--sans);margin-top:2px}
 .fig.warn b,.fig.warn span{color:var(--accent)}
-#v-circuits,#v-history{flex:1;display:flex;flex-direction:column;min-height:0}
+#v-circuits,#v-history,#v-videos{flex:1;display:flex;flex-direction:column;min-height:0}
+.vidcard{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:0;overflow:hidden;background:#000}
+#vid{flex:1;width:100%;border:0}
+#vidmsg{padding:24px;max-width:640px;text-align:center}
 #v-circuits .card,#v-history .card{flex:1;display:flex;flex-direction:column;min-height:0}
 .ranges{display:flex;flex-wrap:wrap;gap:8px}
 .ranges button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-1px;font-weight:700}
@@ -179,6 +182,7 @@ label.check{display:flex;gap:10px;align-items:center}
     <button id="t-check">Check in/out</button>
     <button id="t-library">Library</button>
     <button id="t-circuits">Circuits</button>
+    <button id="t-videos">Videos</button>
     <button id="t-setup">Setup</button>
   </nav>
 </header>
@@ -236,6 +240,13 @@ label.check{display:flex;gap:10px;align-items:center}
   <div class="card">
     <h2 style="margin-bottom:8px">Circuits</h2>
     <div class="circ" id="circ"></div>
+  </div>
+</section>
+
+<section id="v-videos" hidden>
+  <div class="card vidcard">
+    <iframe id="vid" title="Videos" allow="autoplay; fullscreen; encrypted-media" allowfullscreen hidden></iframe>
+    <p id="vidmsg" class="info"></p>
   </div>
 </section>
 
@@ -333,6 +344,12 @@ label.check{display:flex;gap:10px;align-items:center}
     <div id="upd-msg" class="info" style="margin-top:12px"></div>
   </div>
   <div class="card">
+    <h2>Videos</h2>
+    <p class="desc">The Videos tab plays a YouTube playlist on repeat while it's open, and stops when you leave it. Paste a playlist link here: open the playlist on YouTube, tap Share, Copy link. It needs internet.</p>
+    <label for="c-vid">YouTube playlist link</label>
+    <input id="c-vid" placeholder="https://youtube.com/playlist?list=...">
+  </div>
+  <div class="card">
     <h2>Backup</h2>
     <p class="desc">Everything is stored on this tablet. Save a backup now and then.</p>
     <div class="btns"><button class="red" id="b-copy">Copy backup</button><button class="red" id="b-dl">Download backup</button><button class="red" id="b-csv">Copy history (CSV)</button></div>
@@ -354,7 +371,9 @@ const save = (k, v) => { try { localStorage.setItem('tt.' + k, JSON.stringify(v)
 
 // ---------- config and records (same storage keys as earlier versions) ----------
 const defaults = {
-  demo: true, esp: 'http://192.168.8.50', kwh: 15, maxW: 1800, due: '21:00', hook: '', spreadWarn: 100, updateUrl: 'https://charliesb3.github.io/tool-trailer-screen/app.html',
+  demo: true, esp: 'http://192.168.8.50', kwh: 15, maxW: 1800, due: '21:00', hook: '', spreadWarn: 100, updateUrl: 'https://charliesb3.github.io/tool-trailer-screen/app.html', videos: '',
+  // YouTube refuses to play inside a page opened from a file, so the player runs from this small published page
+  videoPage: 'https://charliesb3.github.io/tool-trailer-screen/videos.html',
   // names match files/code/esp32/trailer-bridge.yaml
   paths: {soc:'/sensor/Battery SOC', volts:'/sensor/Battery Voltage', charge:'/sensor/Battery Charge',
           discharge:'/sensor/Battery Discharge', load:'/sensor/Load Power', pv:'/sensor/PV Power',
@@ -384,20 +403,21 @@ let hist2 = load('hist2', []);        // {t, soc, load, pv, n} 15-minute average
 const saveAll = () => { save('cfg', cfg); save('roster', roster); save('tools', tools); save('loans', loans); save('log', log); save('hist', hist); };
 
 // ---------- tabs ----------
-const tabs = ['power', 'history', 'check', 'library', 'circuits', 'setup'];
+const tabs = ['power', 'history', 'check', 'library', 'circuits', 'videos', 'setup'];
 const show = name => {
   if (name === 'tools') name = 'check';
   if (!tabs.includes(name)) name = 'power';
   for (const t of tabs) { $('v-' + t).hidden = t !== name; $('t-' + t).setAttribute('aria-current', t === name); }
   if (name === 'history') drawChart();
   if (name === 'setup') fillSetup();
+  showVideos(name === 'videos');
   $('demoscan').hidden = !cfg.demo || name !== 'check';
 };
 for (const t of tabs) $('t-' + t).addEventListener('click', () => { history.replaceState(null, '', '#' + t); show(t); });
 // back to Power after 3 minutes without a touch, key or scan (not from Setup)
 let idleTimer;
 const poke = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => {
-  if ($('v-setup').hidden && $('v-power').hidden) { history.replaceState(null, '', '#power'); show('power'); }
+  if ($('v-setup').hidden && $('v-power').hidden && $('v-videos').hidden) { history.replaceState(null, '', '#power'); show('power'); }
   if (updateReady && !$('v-power').hidden && !pending.length) location.reload();   // switch to the downloaded version while nobody is using the screen
 }, 180e3); };
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, poke, true);
@@ -1005,7 +1025,7 @@ const csv = text => text.split(/\n/).map(l => l.split(',').map(s => s.trim())).f
 function fillSetup() {
   $('c-demo').checked = cfg.demo; $('c-esp').value = cfg.esp; $('c-kwh').value = cfg.kwh; $('c-max').value = cfg.maxW; $('c-spread').value = cfg.spreadWarn;
   $('c-paths').value = Object.entries(cfg.paths).map(([k, v]) => `${k} = ${v}`).join('\n');
-  $('c-shelly').value = cfg.shellys.join('\n'); $('c-due').value = cfg.due; $('c-hook').value = cfg.hook; $('c-upd').value = cfg.updateUrl || '';
+  $('c-shelly').value = cfg.shellys.join('\n'); $('c-due').value = cfg.due; $('c-hook').value = cfg.hook; $('c-upd').value = cfg.updateUrl || ''; $('c-vid').value = cfg.videos || '';
   $('c-roster').value = roster.map(p => [p.name, p.handle, p.id].join(', ')).join('\n');
   $('c-tools').value = tools.map(t => [t.code, t.name].join(', ')).join('\n');
   $('c-circ').innerHTML = cfg.circuits.map((n, i) => `<label for="c-circ-${i}">Shelly ${Math.floor(i / 4) + 1}, channel ${i % 4}</label><input id="c-circ-${i}" value="${esc(n)}">`).join('');
@@ -1015,7 +1035,7 @@ function readSetup() {
   cfg.demo = $('c-demo').checked; cfg.esp = $('c-esp').value.trim(); cfg.kwh = +$('c-kwh').value || 15; cfg.maxW = +$('c-max').value || 1800; cfg.spreadWarn = +$('c-spread').value || 100;
   cfg.paths = Object.fromEntries($('c-paths').value.split('\n').map(l => l.split('=').map(s => s.trim())).filter(r => r[0] && r.length === 2));
   cfg.shellys = $('c-shelly').value.split('\n').map(s => s.trim()).filter(Boolean);
-  cfg.due = $('c-due').value || '21:00'; cfg.hook = $('c-hook').value.trim(); cfg.updateUrl = $('c-upd').value.trim();
+  cfg.due = $('c-due').value || '21:00'; cfg.hook = $('c-hook').value.trim(); cfg.updateUrl = $('c-upd').value.trim(); cfg.videos = $('c-vid').value.trim();
   cfg.circuits = cfg.circuits.map((n, i) => $('c-circ-' + i).value.trim() || n);
   roster = csv($('c-roster').value).map(([name, handle, id]) => ({name, handle: (handle || name).replace(/^@/, ''), id: id || ''}));
   tools = csv($('c-tools').value).map(([code, name]) => ({code, name: name || code}));
@@ -1051,6 +1071,24 @@ $('b-restore').addEventListener('click', () => {
     saveAll(); fillSetup(); renderTools(); openShellys(); $('b-msg').textContent = 'Restored.'; $('b-in').value = '';
   } catch { $('b-msg').textContent = "That doesn't look like a backup from this screen."; }
 });
+
+// ---------- videos ----------
+// Plays the playlist from Setup while the Videos tab is open; leaving the tab unloads the player.
+const playlistId = u => (String(u).match(/[?&]list=([\w-]+)/) || String(u).match(/^([\w-]{12,})$/) || [])[1];
+async function showVideos(open) {
+  const f = $('vid'), m = $('vidmsg');
+  if (!open) { if (f.src) f.removeAttribute('src'); f.hidden = true; return; }
+  const id = playlistId(cfg.videos || '');
+  f.hidden = true;
+  if (!id) { m.textContent = 'No playlist yet. Add a YouTube playlist link in Setup → Videos.'; return; }
+  m.textContent = 'Loading…';
+  try { await fetch(cfg.videoPage + '?ping=' + Date.now(), {cache: 'no-store', signal: AbortSignal.timeout(5000)}); }
+  catch { m.textContent = "Videos need internet, and the trailer doesn't have it right now. Everything else works."; return; }
+  if ($('v-videos').hidden) return;   // left the tab while checking
+  m.textContent = '';
+  f.src = cfg.videoPage + '?list=' + encodeURIComponent(id);
+  f.hidden = false;
+}
 
 // ---------- software updates ----------
 // The tablet file (dist/index.html) carries a built-in copy of the app. When online, the app fetches the

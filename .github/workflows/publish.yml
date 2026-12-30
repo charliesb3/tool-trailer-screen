@@ -31,7 +31,7 @@ jobs:
         run: |
           python3 tablet/build.py
           mkdir -p site
-          cp tablet/dist/app.html tablet/dist/index.html site/
+          cp tablet/dist/app.html tablet/dist/index.html tablet/videos.html site/
 
       - name: Firmware version (date esp32/ last changed, so unchanged firmware never reinstalls)
         id: fwv

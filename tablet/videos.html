@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Trailer videos</title>
+<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%;display:block}p{color:#ebe9e0;font:16px sans-serif;text-align:center;padding:24px}</style>
+</head>
+<body>
+<!-- The tablet app opens this page in its Videos tab. YouTube won't play inside a page opened from a file,
+     so the player lives here, on a normal web address. ?list=<YouTube playlist id> picks the playlist. -->
+<script>
+const id = (new URLSearchParams(location.search).get('list') || '').replace(/[^\w-]/g, '');
+if (!id) document.body.innerHTML = '<p>No playlist given.</p>';
+else {
+  const f = document.createElement('iframe');
+  f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+  f.allowFullscreen = true;
+  f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.src = 'https://www.youtube-nocookie.com/embed/videoseries?list=' + id + '&autoplay=1&loop=1&playsinline=1&rel=0';
+  document.body.appendChild(f);
+}
+</script>
+</body>
+</html>
