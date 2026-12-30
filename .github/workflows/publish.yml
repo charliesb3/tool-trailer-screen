@@ -46,7 +46,6 @@ jobs:
           release-summary: Trailer bridge ${{ steps.fwv.outputs.v }}
           substitutions: |
             fw_version=${{ steps.fwv.outputs.v }}
-            bms_mac=${{ vars.BMS_MAC || '00:00:00:00:00:00' }}
 
       - name: Collect firmware
         run: |
