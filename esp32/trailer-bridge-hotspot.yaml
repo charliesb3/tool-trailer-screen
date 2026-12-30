@@ -1,0 +1,34 @@
+# Trailer bridge, NO-ROUTER version: the bridge makes its own Wi-Fi network called "Trailer", and the
+# tablet (and the Shellys) join it. Everything in trailer-bridge-ble.yaml (inverter + battery Bluetooth).
+#
+# Build on the Mac only, by USB. The hotspot password is typed in at build time and never goes to GitHub:
+#   read -s -p "Hotspot password (8+ characters): " PW; echo
+#   esphome -s bms_mac C8:47:80:47:98:FD -s hotspot_password "$PW" run trailer-bridge-hotspot.yaml
+#
+# On this network the bridge is always http://192.168.4.1. There's no internet here, so updates from
+# GitHub can't happen; later, with a router, flash trailer-bridge-ble.yaml by USB instead.
+
+substitutions:
+  hotspot_ssid: "Trailer"
+  hotspot_password: ""   # required: pass with -s hotspot_password ... (8 characters or more)
+
+packages:
+  ble: !include trailer-bridge-ble.yaml
+
+wifi:
+  # Access point only: no router to join. The bridge hands out addresses 192.168.4.2 and up.
+  ap:
+    ssid: ${hotspot_ssid}
+    password: ${hotspot_password}
+    manual_ip:
+      static_ip: 192.168.4.1
+      gateway: 192.168.4.1
+      subnet: 255.255.255.0
+    # If a Wi-Fi network was ever saved on this bridge (setup portal), it looks for that first;
+    # this makes the hotspot come up after 10 s instead of 90 s when that network isn't around.
+    ap_timeout: 10s
+  reboot_timeout: 0s   # never reboot for "not connected to a router"
+
+# The setup portal would hijack every web address on this network; not needed here.
+captive_portal: !remove
+improv_serial: !remove
