@@ -1,16 +1,19 @@
 # Trailer bridge, NO-ROUTER version: the bridge makes its own Wi-Fi network called "Trailer", and the
 # tablet (and the Shellys) join it. Everything in trailer-bridge-ble.yaml (inverter + battery Bluetooth).
 #
-# Build on the Mac only, by USB. The hotspot password is typed in at build time and never goes to GitHub:
-#   read -s -p "Hotspot password (8+ characters): " PW; echo
+# Build on the Mac only, by USB. The network is OPEN (no password) unless you give one:
+#   esphome -s bms_mac C8:47:80:47:98:FD run trailer-bridge-hotspot.yaml
+# With a password (8+ characters, typed at build time, never sent to GitHub):
+#   read -s -p "Hotspot password: " PW; echo
 #   esphome -s bms_mac C8:47:80:47:98:FD -s hotspot_password "$PW" run trailer-bridge-hotspot.yaml
+# Open means anyone in range can join and open the bridge's and the Shellys' web pages.
 #
 # On this network the bridge is always http://192.168.4.1. There's no internet here, so updates from
 # GitHub can't happen; later, with a router, flash trailer-bridge-ble.yaml by USB instead.
 
 substitutions:
   hotspot_ssid: "Trailer"
-  hotspot_password: ""   # required: pass with -s hotspot_password ... (8 characters or more)
+  hotspot_password: ""   # empty = open network; or pass -s hotspot_password ... (8 characters or more)
 
 packages:
   ble: !include trailer-bridge-ble.yaml
